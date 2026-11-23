@@ -33,7 +33,7 @@
           {% for a in sem_agendamento %}
           <tr>
             <td data-rotulo="Data">{{ a.data_atendimento|date:"d/m/Y" }}</td>
-            <td data-rotulo="Cliente"><strong>{{ a.cliente.nome }}</strong></td>
+            <td data-rotulo="Cliente"><strong>{{ a.pessoa_nome }}</strong></td>
             <td data-rotulo="Serviço">{{ a.tipo_servico.nome }}</td>
             <td data-rotulo="Referente a">{% if a.veiculo %}{{ a.veiculo.placa }}{% elif a.aluno %}{{ a.aluno.nome }}{% endif %}</td>
             <td>

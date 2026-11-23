@@ -10,6 +10,7 @@ from django.urls import reverse
 
 from cadastros.models import Aluno
 from cadastros.validators import validar_cep, validar_cpf
+from cadastros.tests.fabrica import criar_turma
 from contas.permissoes import ADMINISTRADOR
 
 MEDIA_TESTE = tempfile.mkdtemp()
@@ -17,7 +18,8 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 20
 
 
 def dados_aluno(**extra):
-    dados = {
+    turma = criar_turma()
+    dados = {"turma": turma.pk, "numero": "1", "bairro": "Centro", "cidade": "Serra",
         "nome": "Aluna Teste", "cpf": "529.982.247-25", "email": "", "data_nascimento": "2000-05-10",
         "sexo": "F", "celular": "(11) 98888-0000", "endereco": "Rua A, 1", "cep": "01001000",
         "observacoes": "", "data_cadastro": "2026-01-01",
@@ -70,7 +72,7 @@ class AlunoTelasTest(TestCase):
     def test_campos_obrigatorios(self):
         resp = self.client.post(reverse("aluno_novo"), {})
         for msg in ["Informe o nome do aluno", "Informe o CPF", "Informe a data de nascimento",
-                    "Selecione feminino ou masculino", "Informe o celular", "Informe o endereço", "Informe o CEP"]:
+                    "Selecione feminino ou masculino", "Informe o celular", "Informe a rua/logradouro", "Informe o CEP", "Selecione a turma"]:
             self.assertContains(resp, msg)
 
     def test_upload_de_documento_e_acesso_protegido(self):

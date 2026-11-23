@@ -115,7 +115,7 @@
         <tbody>{% for item in abertos_antigos %}{% with a=item.atendimento %}
           <tr>
             <td data-rotulo="Data">{{ a.data_atendimento|date:"d/m/Y" }}</td>
-            <td data-rotulo="Cliente"><strong>{{ a.cliente.nome }}</strong></td>
+            <td data-rotulo="Cliente"><strong>{{ a.pessoa_nome }}</strong></td>
             <td data-rotulo="Serviço">{{ a.tipo_servico.nome }}</td>
             <td data-rotulo="Status">{% include "partials/etiquetas_atendimento.html" %}</td>
             <td data-rotulo="Dias">{{ item.dias }}</td>

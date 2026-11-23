@@ -4,6 +4,7 @@ from django.test import TestCase
 
 from cadastros.forms import VeiculoForm
 from cadastros.models import Aluno, Cliente, Veiculo
+from cadastros.tests.fabrica import criar_aluno
 from cadastros.validators import mascarar_cpf_cnpj, validar_cpf_cnpj, validar_placa
 
 
@@ -37,14 +38,11 @@ class ModelosTest(TestCase):
 
     def test_str_dos_modelos(self):
         self.assertEqual(str(self.cliente), "Cliente Teste")
-        aluno = Aluno.objects.create(nome="Aluno Teste", celular="1", cliente=self.cliente)
+        aluno = criar_aluno(celular="1")
         self.assertEqual(str(aluno), "Aluno Teste")
 
-    def test_aluno_vinculo_opcional_e_set_null(self):
-        aluno = Aluno.objects.create(nome="Aluno", celular="1", cliente=self.cliente)
-        self.cliente.delete()
-        aluno.refresh_from_db()
-        self.assertIsNone(aluno.cliente)
+    def test_aluno_nao_tem_mais_cliente_vinculado(self):
+        self.assertFalse(hasattr(criar_aluno(), "cliente"))
 
     def _dados_veiculo(self, **extra):
         dados = {"placa": "abc1234", "marca": "Fiat", "modelo": "Uno", "ano": 2012,

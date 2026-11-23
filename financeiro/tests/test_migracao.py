@@ -16,6 +16,7 @@ D = Decimal
 
 
 class ConversaoDosPagamentosAntigosTest(TransactionTestCase):
+    serialized_rollback = True      # outros testes de migração limpam o banco; isto restaura as categorias criadas pela migração
     def setUp(self):
         executor = MigrationExecutor(connection)
         executor.migrate(ANTES)  # volta ao banco como era na etapa 2 (com forma e data de pagamento no atendimento)

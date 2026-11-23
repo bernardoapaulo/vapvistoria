@@ -141,8 +141,6 @@ class AtendimentoCriar(_FormularioAtendimentoMixin, CriarCrud):
             aluno = Aluno.objects.filter(pk=g["aluno"]).first()
             if aluno:
                 inicial["aluno"] = aluno.pk
-                if aluno.cliente_id:
-                    inicial["cliente"] = aluno.cliente_id
         if g.get("cliente", "").isdigit():
             inicial["cliente"] = g["cliente"]
         return inicial

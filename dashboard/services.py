@@ -157,7 +157,8 @@ def taxas(f, periodo=None):
 def clientes_novos_e_recorrentes(f, periodo=None):
     p = periodo or f.periodo
     ativos = no_periodo(atendimentos_base(f).exclude(status=Status.CANCELADO), p)
-    clientes = ativos.values("cliente_id").distinct()
+    # capacitação pode não ter cliente (a pessoa atendida é o aluno): fica fora desta conta, que é de clientes
+    clientes = ativos.exclude(cliente=None).values("cliente_id").distinct()
     total = clientes.count()
     # primeiro atendimento (não cancelado) de cada um desses clientes, em qualquer data
     novos = (
@@ -281,7 +282,7 @@ def servicos_por_responsavel(f):
 
 def abertos_mais_antigos(f, limite=10):
     hoje = timezone.localdate()
-    qs = atendimentos_base(f).em_aberto().select_related("cliente", "tipo_servico").order_by("data_atendimento", "id")[:limite]
+    qs = atendimentos_base(f).em_aberto().select_related("cliente", "aluno", "tipo_servico").order_by("data_atendimento", "id")[:limite]
     return [{"atendimento": a, "dias": (hoje - a.data_atendimento).days} for a in qs]
 
 
@@ -341,7 +342,7 @@ def faturamento_por_categoria(f):
 
 def top_clientes(f, limite=10):
     qs = (
-        realizados(no_periodo(atendimentos_base(f), f.periodo)).values("cliente_id", "cliente__nome")
+        realizados(no_periodo(atendimentos_base(f), f.periodo)).exclude(cliente=None).values("cliente_id", "cliente__nome")
         .annotate(faturamento=Sum(VALOR_FINAL), n=Count("pk")).order_by("-faturamento", "cliente__nome")[:limite]
     )
     return [{"nome": l["cliente__nome"], "n": l["n"], "faturamento": l["faturamento"]} for l in qs]
@@ -378,7 +379,7 @@ def linhas_para_exportar(f):
     """Atendimentos concluídos do período, para o CSV (ordem cronológica)."""
     return (
         realizados(no_periodo(atendimentos_base(f), f.periodo))
-        .select_related("cliente", "tipo_servico").order_by("data_atendimento", "id")
+        .select_related("cliente", "aluno", "tipo_servico").order_by("data_atendimento", "id")
         .prefetch_related(Prefetch(
             "recebimentos", queryset=Recebimento.objects.validos().order_by("data", "id"), to_attr="recebimentos_validos"))
     )

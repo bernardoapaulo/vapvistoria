@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block titulo %}Excluir turma{% endblock %}
+{% block conteudo %}
+  <h1>Excluir turma</h1>
+  <form method="post" class="cartao">
+    {% csrf_token %}
+    {% if total_alunos %}
+      <div class="aviso" role="alert">
+        <p>A turma <strong>{{ object.nome }}</strong> tem <strong>{{ total_alunos }} aluno{{ total_alunos|pluralize }}</strong> e não pode ser excluída.</p>
+        <p>Mova os alunos para outra turma e tente de novo.</p>
+      </div>
+      <div class="acoes"><a class="btn" href="{{ object.get_absolute_url }}">Voltar para a turma</a></div>
+    {% else %}
+      <p>Tem certeza de que deseja excluir a turma <strong>{{ object.nome }}</strong>? Esta ação não pode ser desfeita.</p>
+      <div class="acoes">
+        <button type="submit" class="btn btn--perigo">Sim, excluir</button>
+        <a class="btn btn--secundario" href="{{ object.get_absolute_url }}">Cancelar</a>
+      </div>
+    {% endif %}
+  </form>
+{% endblock %}

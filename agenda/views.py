@@ -68,7 +68,7 @@ class EventosJson(PermissionRequiredMixin, View):
             # Hora local SEM fuso: o calendário mostra exatamente o horário da empresa.
             eventos.append({
                 "id": g.pk,
-                "title": f"{g.atendimento.tipo_servico.nome} · {g.atendimento.cliente.nome}",
+                "title": f"{g.atendimento.tipo_servico.nome} · {g.atendimento.pessoa_nome}",
                 "start": timezone.localtime(g.inicio).replace(tzinfo=None).isoformat(),
                 "end": timezone.localtime(g.fim).replace(tzinfo=None).isoformat(),
                 "url": g.get_absolute_url(),

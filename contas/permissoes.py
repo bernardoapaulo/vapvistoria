@@ -38,7 +38,7 @@ PAGINA_INICIAL_POR_PERFIL = {
 }
 
 TODAS = ["view", "add", "change", "delete"]
-CADASTROS_COMPLETOS = ["cliente", "aluno", "veiculo"]
+CADASTROS_COMPLETOS = ["cliente", "aluno", "turma", "veiculo"]
 SOMENTE_CONSULTA = ["tiposervico"]
 
 # Permissões personalizadas (definidas nos modelos)
@@ -54,6 +54,10 @@ VIP_EXTRAS_FUNCIONARIO = ["concluir_vip", "reabrir_vip"]
 REGRAVACAO_EXTRAS_ADMINISTRADOR = ["alterar_valor_regravacao", "concluir_regravacao", "reabrir_regravacao",
                                    "emitir_documento_regravacao", "editar_lancada_regravacao"]
 REGRAVACAO_EXTRAS_FUNCIONARIO = ["concluir_regravacao", "emitir_documento_regravacao"]
+# Alunos: certificado (anexar/baixar) e exportação em CSV. O módulo "alunos" continua oculto para o Funcionário; se for
+# liberado, ele anexa e baixa certificados, mas só o Administrador exporta a lista.
+ALUNO_EXTRAS_ADMINISTRADOR = ["anexar_certificado", "baixar_certificado", "exportar_alunos"]
+ALUNO_EXTRAS_FUNCIONARIO = ["anexar_certificado", "baixar_certificado"]
 
 
 def _permissoes(modelos, acoes):
@@ -74,6 +78,7 @@ def criar_grupos():
     admin, _ = Group.objects.get_or_create(name=ADMINISTRADOR)
     admin.permissions.set(
         _permissoes(CADASTROS_COMPLETOS + SOMENTE_CONSULTA, TODAS)
+        + _permissoes_do_app("cadastros", "aluno", [], ALUNO_EXTRAS_ADMINISTRADOR)
         + _permissoes_do_app("atendimentos", "atendimento", TODAS, ATENDIMENTO_EXTRAS)
         + _permissoes_do_app("agenda", "agendamento", TODAS, AGENDAMENTO_EXTRAS)
         + _permissoes_do_app("agenda", "horariofuncionamento", ["view", "change"])
@@ -97,6 +102,7 @@ def criar_grupos():
     func, _ = Group.objects.get_or_create(name=FUNCIONARIO)
     func.permissions.set(
         _permissoes(CADASTROS_COMPLETOS, TODAS)
+        + _permissoes_do_app("cadastros", "aluno", [], ALUNO_EXTRAS_FUNCIONARIO)
         + _permissoes(SOMENTE_CONSULTA, ["view", "add"])   # consulta e cadastra serviços; editar/excluir só o Administrador
         + _permissoes_do_app("atendimentos", "atendimento", ["view", "add", "change"])
         + _permissoes_do_app("agenda", "agendamento", ["view", "add", "change"])

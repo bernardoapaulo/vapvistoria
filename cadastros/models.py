@@ -2,11 +2,16 @@ from datetime import date
 
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
+from django.conf import settings
 from django.db import models
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
 from django.urls import reverse
+from django.utils import timezone
 
+from vip_preparacao.armazenamento import armazenamento_fotos
+
+from . import textos
 from .validators import (
     CaminhoUpload,
     formatar_cep,
@@ -50,6 +55,83 @@ class Cliente(models.Model):
         return mascarar_cpf_cnpj(self.cpf_cnpj)
 
 
+class Origem(models.TextChoices):
+    MANUAL = "manual", "Cadastro manual"
+    IMPORTADO = "importado", "Importado"
+
+
+class Turma(models.Model):
+    class Status(models.TextChoices):
+        PLANEJADA = "planejada", "Planejada"
+        EM_ANDAMENTO = "em_andamento", "Em andamento"
+        CONCLUIDA = "concluida", "Concluída"
+        CANCELADA = "cancelada", "Cancelada"
+
+    nome = models.CharField(
+        "nome/código", max_length=100, unique=True,
+        error_messages={"unique": "Já existe uma turma com este nome."}, help_text="Ex.: Turma 01/2026.",
+    )
+    curso = models.ForeignKey(
+        "servicos.TipoServico", verbose_name="curso (tipo de serviço)", null=True, blank=True,
+        on_delete=models.PROTECT, related_name="turmas",
+        limit_choices_to={"categoria": "capacitacao"},
+        help_text="Escolha um tipo de serviço de Capacitação ou descreva o curso no campo abaixo.",
+    )
+    curso_outro = models.CharField("curso (texto livre)", max_length=120, blank=True)
+    data_inicio = models.DateField("data de início")
+    data_termino = models.DateField("data de término", null=True, blank=True)
+    datas_aproximadas = models.BooleanField(
+        "datas aproximadas", default=False, help_text="Marque para turmas antigas, cujas datas não são exatas.")
+    dias_horario = models.CharField("dias e horário", max_length=150, blank=True, help_text="Ex.: Seg. a sex., 19h às 22h.")
+    carga_horaria = models.PositiveSmallIntegerField("carga horária (horas)", null=True, blank=True)
+    instrutor = models.CharField("instrutor", max_length=120, blank=True)
+    local = models.CharField("local", max_length=150, blank=True)
+    vagas = models.PositiveSmallIntegerField("número de vagas", null=True, blank=True)
+    status = models.CharField("status", max_length=14, choices=Status.choices, default=Status.PLANEJADA)
+    observacoes = models.TextField("observações", blank=True)
+    provisoria = models.BooleanField("turma provisória", default=False, editable=False)
+    origem = models.CharField("origem", max_length=10, choices=Origem.choices, default=Origem.MANUAL, editable=False)
+    importado_em = models.DateField("data da importação", null=True, blank=True, editable=False)
+    criado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name="criada por", null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="+",
+    )
+    criado_em = models.DateTimeField("criada em", auto_now_add=True)
+    atualizado_em = models.DateTimeField("alterada em", auto_now=True)
+
+    class Meta:
+        verbose_name = "turma"
+        verbose_name_plural = "turmas"
+        ordering = ["-data_inicio", "nome"]
+
+    def __str__(self):
+        return self.nome
+
+    def get_absolute_url(self):
+        return reverse("turma_detalhe", args=[self.pk])
+
+    @property
+    def curso_nome(self):
+        return self.curso.nome if self.curso_id else self.curso_outro
+
+    @property
+    def aviso_datas(self):
+        """Texto de aviso (nunca bloqueia) quando o status escolhido não combina com as datas."""
+        hoje = timezone.localdate()
+        S = self.Status
+        if self.status == S.EM_ANDAMENTO and self.data_inicio and self.data_inicio > hoje:
+            return "Marcada como em andamento, mas a data de início ainda não chegou."
+        if self.status == S.CONCLUIDA and self.data_termino and self.data_termino > hoje:
+            return "Marcada como concluída, mas a data de término ainda não chegou."
+        if self.status == S.PLANEJADA and self.data_inicio and self.data_inicio <= hoje:
+            return "Marcada como planejada, mas a data de início já passou."
+        return ""
+
+    def clean(self):
+        if self.data_inicio and self.data_termino and self.data_termino < self.data_inicio:
+            raise ValidationError({"data_termino": "A data de término não pode ser anterior à data de início."})
+
+
 class Aluno(models.Model):
     class Sexo(models.TextChoices):
         FEMININO = "F", "Feminino"
@@ -75,15 +157,21 @@ class Aluno(models.Model):
     data_nascimento = models.DateField("data de nascimento", null=True)
     sexo = models.CharField("sexo", max_length=1, choices=Sexo.choices, default="")
     celular = models.CharField("celular", max_length=20)
-    endereco = models.CharField("endereço", max_length=255, default="")
+    # "endereco" guarda a rua/logradouro (só o rótulo mudou; os dados continuam os mesmos).
+    endereco = models.CharField("rua/logradouro", max_length=255, default="")
     cep = models.CharField("CEP", max_length=9, default="", validators=[validar_cep])
     observacoes = models.TextField("observações", blank=True)
     data_cadastro = models.DateField("data de cadastro", default=date.today)
-    cliente = models.ForeignKey(
-        Cliente, verbose_name="cliente vinculado", null=True, blank=True,
-        on_delete=models.SET_NULL, related_name="alunos",
-        help_text="Opcional. Use quando o aluno também é cliente da empresa.",
+    numero = models.CharField("número", max_length=15, blank=True, help_text="Número da residência (ex.: 120 ou S/N).")
+    bairro = models.CharField("bairro", max_length=80, blank=True)
+    cidade = models.CharField("cidade", max_length=80, blank=True)
+    turma = models.ForeignKey(
+        "cadastros.Turma", verbose_name="turma", on_delete=models.PROTECT, related_name="alunos",
+        help_text="Todo aluno pertence a uma turma.",
     )
+    # Preparação para a importação dos alunos antigos (a importação em si ainda não existe).
+    origem = models.CharField("origem do cadastro", max_length=10, choices=Origem.choices, default=Origem.MANUAL, editable=False)
+    importado_em = models.DateField("data da importação", null=True, blank=True, editable=False)
 
     # Documentos (PDF, JPG ou PNG, até 5 MB). Opcionais: podem ser anexados depois.
     foto = models.FileField(
@@ -111,6 +199,11 @@ class Aluno(models.Model):
         verbose_name = "aluno"
         verbose_name_plural = "alunos"
         ordering = ["nome"]
+        permissions = [
+            ("anexar_certificado", "Pode anexar, trocar e remover certificados de alunos"),
+            ("baixar_certificado", "Pode baixar certificados de alunos"),
+            ("exportar_alunos", "Pode exportar a lista de alunos em CSV"),
+        ]
 
     def __str__(self):
         return self.nome
@@ -129,6 +222,10 @@ class Aluno(models.Model):
 
     def clean(self):
         # Guarda CPF e CEP sempre formatados (evita duplicidade por máscara diferente).
+        # Cidade e bairro: padronizados e sem duplicar grafias ("Serra" e "serra").
+        self.cidade = textos.canonico(Aluno, "cidade", self.cidade, self.pk)
+        self.bairro = textos.canonico(Aluno, "bairro", self.bairro, self.pk)
+        self.numero = (self.numero or "").strip()
         if self.cpf:
             self.cpf = formatar_cpf(self.cpf)
         if self.cep:
@@ -142,6 +239,60 @@ def apagar_documentos_do_aluno(sender, instance, **kwargs):
         arquivo = getattr(instance, campo)
         if arquivo:
             arquivo.delete(save=False)
+
+
+class CertificadoAluno(models.Model):
+    """Arquivo do certificado do aluno (anexado pela equipe; o sistema não gera certificados)."""
+    aluno = models.OneToOneField(Aluno, on_delete=models.CASCADE, related_name="certificado")
+    # Nome aleatório, fora de qualquer pasta pública; só a view protegida entrega o arquivo (LGPD).
+    arquivo = models.FileField("arquivo", upload_to="certificados/%Y/%m/", storage=armazenamento_fotos)
+    nome_original = models.CharField("nome do arquivo enviado", max_length=150, blank=True)
+    content_type = models.CharField(max_length=30)
+    tamanho = models.PositiveIntegerField(default=0)
+    enviado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    enviado_em = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        verbose_name = "certificado de aluno"
+        verbose_name_plural = "certificados de alunos"
+
+    def __str__(self):
+        return f"Certificado de {self.aluno}"
+
+    @property
+    def extensao(self):
+        return "pdf" if self.content_type == "application/pdf" else "jpg"
+
+
+@receiver(post_delete, sender=CertificadoAluno)
+def apagar_arquivo_do_certificado(sender, instance, **kwargs):
+    try:
+        if instance.arquivo:
+            instance.arquivo.storage.delete(instance.arquivo.name)
+    except Exception:       # arquivo já ausente (disco temporário): nada a fazer
+        pass
+
+
+class HistoricoCertificado(models.Model):
+    class Acao(models.TextChoices):
+        ANEXADO = "anexado", "Anexado"
+        TROCADO = "trocado", "Trocado"
+        REMOVIDO = "removido", "Removido"
+        BAIXADO = "baixado", "Baixado"
+
+    aluno = models.ForeignKey(Aluno, on_delete=models.CASCADE, related_name="historico_certificado")
+    acao = models.CharField("ação", max_length=10, choices=Acao.choices)
+    detalhe = models.CharField("detalhe", max_length=200, blank=True)
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name="usuário", null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="+")
+    data_hora = models.DateTimeField("data e hora", default=timezone.now)
+
+    class Meta:
+        verbose_name = "histórico de certificado"
+        verbose_name_plural = "históricos de certificados"
+        ordering = ["-data_hora", "-id"]
 
 
 class Veiculo(models.Model):

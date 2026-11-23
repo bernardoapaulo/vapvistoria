@@ -58,7 +58,7 @@ def validar_comprovante(arquivo):
 def atendimentos_com_saldo():
     return (
         Atendimento.objects.exclude(status=Atendimento.Status.CANCELADO).annotate(saldo=SALDO).filter(saldo__gt=0)
-        .select_related("cliente", "tipo_servico").order_by("-data_atendimento", "-id")
+        .select_related("cliente", "aluno", "tipo_servico").order_by("-data_atendimento", "-id")
     )
 
 
@@ -89,7 +89,7 @@ class RecebimentoForm(forms.Form):
         else:
             self.fields["atendimento"].queryset = atendimentos_com_saldo()
             self.fields["atendimento"].label_from_instance = lambda a: (
-                f"#{a.pk} · {a.data_atendimento:%d/%m/%Y} · {a.cliente.nome} · {a.tipo_servico.nome} · saldo {reais(a.saldo)}")
+                f"#{a.pk} · {a.data_atendimento:%d/%m/%Y} · {a.pessoa_nome} · {a.tipo_servico.nome} · saldo {reais(a.saldo)}")
         if not usuario.has_perm("financeiro.change_recebimento"):
             del self.fields["data"]
 

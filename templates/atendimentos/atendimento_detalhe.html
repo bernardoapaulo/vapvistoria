@@ -39,7 +39,7 @@
   <div class="cartao">
     <h2>Dados do atendimento</h2>
     <dl class="detalhes">
-      <div><dt>Cliente</dt><dd><a href="{{ object.cliente.get_absolute_url }}">{{ object.cliente.nome }}</a></dd></div>
+      {% if object.cliente %}<div><dt>Cliente</dt><dd><a href="{{ object.cliente.get_absolute_url }}">{{ object.cliente.nome }}</a></dd></div>{% endif %}
       <div><dt>Serviço</dt><dd>{{ object.tipo_servico.nome }} <small>({{ object.tipo_servico.get_categoria_display }})</small></dd></div>
       {% if object.veiculo %}<div><dt>Veículo</dt><dd><a href="{{ object.veiculo.get_absolute_url }}">{{ object.veiculo }}</a></dd></div>{% endif %}
       {% if object.aluno %}<div><dt>Aluno</dt><dd><a href="{{ object.aluno.get_absolute_url }}">{{ object.aluno.nome }}</a></dd></div>{% endif %}

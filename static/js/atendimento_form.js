@@ -40,15 +40,6 @@
     if (valor && op && op.dataset.valor) valor.value = op.dataset.valor; // valor padrão do serviço
   });
 
-  // Aluno com cliente vinculado: sugere o cliente (se ainda não escolhido).
-  aluno.addEventListener("change", function () {
-    var op = aluno.options[aluno.selectedIndex];
-    if (op && op.dataset.cliente && !cliente.value) {
-      cliente.value = op.dataset.cliente;
-      filtrarVeiculos();
-    }
-  });
-
   filtrarVeiculos();
   atualizarCamposDoServico();
   if (valor && !valor.value) {

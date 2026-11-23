@@ -5,7 +5,7 @@
   <h1>Remarcar agendamento</h1>
   <form method="post" class="cartao" novalidate id="form-agendamento">
     {% csrf_token %}
-    <p>{{ object.atendimento.cliente.nome }} — {{ object.atendimento.tipo_servico.nome }}<br>
+    <p>{{ object.atendimento.pessoa_nome }} — {{ object.atendimento.tipo_servico.nome }}<br>
       Horário atual: <strong>{{ object.inicio|date:"d/m/Y H:i" }}–{{ object.fim|date:"H:i" }}</strong>.
       O agendamento atual ficará como “Remarcado” e um novo será criado, ligado a ele.</p>
     {% if form.non_field_errors %}<div class="erro-geral">{{ form.non_field_errors }}</div>{% endif %}

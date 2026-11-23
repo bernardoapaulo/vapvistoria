@@ -14,7 +14,7 @@
   <div class="aviso">
     <strong>Conflito de horário</strong> com:
     <ul>{% for c in conflitos %}
-      <li><a href="{{ c.get_absolute_url }}">{{ c.inicio|date:"d/m H:i" }}–{{ c.fim|date:"H:i" }} · {{ c.atendimento.cliente.nome }} — {{ c.atendimento.tipo_servico.nome }}</a></li>
+      <li><a href="{{ c.get_absolute_url }}">{{ c.inicio|date:"d/m H:i" }}–{{ c.fim|date:"H:i" }} · {{ c.atendimento.pessoa_nome }} — {{ c.atendimento.tipo_servico.nome }}</a></li>
     {% endfor %}</ul>
   </div>
   {% endif %}
@@ -45,7 +45,7 @@
       <div><dt>Fim</dt><dd>{{ object.fim|date:"d/m/Y H:i" }}</dd></div>
       <div><dt>Local</dt><dd>{{ object.get_local_display }}{% if object.detalhe_local %} — {{ object.detalhe_local }}{% endif %}</dd></div>
       <div><dt>Responsável</dt><dd>{{ object.responsavel.get_username|default:"—" }}</dd></div>
-      <div><dt>Cliente</dt><dd><a href="{{ object.atendimento.cliente.get_absolute_url }}">{{ object.atendimento.cliente.nome }}</a></dd></div>
+      <div><dt>{% if object.atendimento.cliente %}Cliente{% else %}Aluno{% endif %}</dt><dd>{% if object.atendimento.cliente %}<a href="{{ object.atendimento.cliente.get_absolute_url }}">{{ object.atendimento.cliente.nome }}</a>{% else %}{{ object.atendimento.pessoa_nome }}{% endif %}</dd></div>
       <div><dt>Serviço</dt><dd>{{ object.atendimento.tipo_servico.nome }}</dd></div>
       <div><dt>Atendimento</dt><dd><a href="{{ object.atendimento.get_absolute_url }}">#{{ object.atendimento.pk }}</a> {% include "partials/etiquetas_atendimento.html" with a=object.atendimento %}</dd></div>
       {% if object.atendimento.veiculo %}<div><dt>Veículo</dt><dd>{{ object.atendimento.veiculo.placa }}</dd></div>{% endif %}

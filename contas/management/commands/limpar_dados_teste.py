@@ -1,7 +1,7 @@
 """
 Apaga os dados de TESTE e deixa o sistema pronto para uso.
 
-APAGA: clientes, alunos (e documentos), veículos, atendimentos (e histórico), agendamentos, recebimentos, despesas
+APAGA: clientes, alunos (documentos e certificados), turmas, veículos, atendimentos (e histórico), agendamentos, recebimentos, despesas
 (e comprovantes), fechamentos de mês, auditoria, registros de Vip/Preparação (e fotos), regravações (anexos, documentos
 emitidos, parceiros e técnicos) e os tipos de serviço.
 MANTÉM: usuários (menos "funcionario_teste", o usuário fictício), grupos e permissões, categorias de despesa, horário de
@@ -21,7 +21,7 @@ from django.db import connection, transaction
 
 from agenda.models import Agendamento
 from atendimentos.models import Atendimento, HistoricoAtendimento
-from cadastros.models import Aluno, Cliente, Veiculo
+from cadastros.models import Aluno, CertificadoAluno, Cliente, HistoricoCertificado, Turma, Veiculo
 from contas.management.commands.popular_dados import CLIENTES
 from django.contrib.auth import get_user_model
 from financeiro.models import Despesa, FechamentoMes, Recebimento, RegistroAuditoria
@@ -45,7 +45,8 @@ ETAPAS = [
     ("Agendamentos", Agendamento), ("Recebimentos", Recebimento), ("Despesas", Despesa),
     ("Fechamentos de mês", FechamentoMes), ("Auditoria do financeiro", RegistroAuditoria),
     ("Histórico de atendimentos", HistoricoAtendimento), ("Atendimentos", Atendimento),
-    ("Veículos", Veiculo), ("Alunos", Aluno), ("Clientes", Cliente), ("Tipos de serviço", TipoServico),
+    ("Veículos", Veiculo), ("Histórico de certificados", HistoricoCertificado), ("Certificados de alunos", CertificadoAluno),
+    ("Alunos", Aluno), ("Turmas", Turma), ("Clientes", Cliente), ("Tipos de serviço", TipoServico),
 ]
 
 

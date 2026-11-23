@@ -7,7 +7,7 @@
       {% for g in agendamentos %}
       <tr>
         <td data-rotulo="Quando">{{ g.inicio|date:"d/m/Y H:i" }}–{{ g.fim|date:"H:i" }}</td>
-        <td data-rotulo="Cliente"><strong>{{ g.atendimento.cliente.nome }}</strong></td>
+        <td data-rotulo="Cliente"><strong>{{ g.atendimento.pessoa_nome }}</strong></td>
         <td data-rotulo="Serviço">{{ g.atendimento.tipo_servico.nome }}</td>
         <td data-rotulo="Local">{{ g.get_local_display }}</td>
         <td data-rotulo="Responsável">{{ g.responsavel.get_username|default:"—" }}</td>

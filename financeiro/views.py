@@ -140,7 +140,7 @@ class ContasReceber(ModuloFinanceiro, ListView):
         self.form, d = _filtros(FiltroReceberForm, self.request)
         self.hoje = timezone.localdate()
         base = services.a_receber_base(d.get("cliente") and d["cliente"].pk, d.get("de"), d.get("ate"))
-        self.base = base.select_related("cliente", "tipo_servico")
+        self.base = base.select_related("cliente", "aluno", "tipo_servico")
         return services.filtrar_faixa_receber(self.base, d.get("faixa"), self.hoje).order_by("data_atendimento", "id")
 
     def get_context_data(self, **kwargs):
@@ -202,10 +202,10 @@ class FluxoCaixa(ModuloFinanceiro, TemplateView):
 class RecebimentoLista(PermissaoFinanceiro, ListaCrud):
     model = Recebimento
     template_name = "financeiro/recebimento_lista.html"
-    campos_busca = ["atendimento__cliente__nome", "atendimento__tipo_servico__nome", "observacao"]
+    campos_busca = ["atendimento__cliente__nome", "atendimento__aluno__nome", "atendimento__tipo_servico__nome", "observacao"]
 
     def get_queryset(self):
-        qs = super().get_queryset().select_related("atendimento__cliente", "atendimento__tipo_servico", "criado_por")
+        qs = super().get_queryset().select_related("atendimento__cliente", "atendimento__aluno", "atendimento__tipo_servico", "criado_por")
         self.form, d = _filtros(FiltroRecebimentoForm, self.request)
         situacao = d.get("situacao")
         if situacao == "estornados":
@@ -238,7 +238,7 @@ class RecebimentoDetalhe(PermissaoFinanceiro, DetalheCrud):
 
     def get_queryset(self):
         return super().get_queryset().select_related(
-            "atendimento__cliente", "atendimento__tipo_servico", "criado_por", "alterado_por", "estornado_por")
+            "atendimento__cliente", "atendimento__aluno", "atendimento__tipo_servico", "criado_por", "alterado_por", "estornado_por")
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
@@ -289,7 +289,7 @@ class RecebimentoEditar(ModuloFinanceiro, FormView):
 
     @cached_property
     def object(self):
-        return get_object_or_404(Recebimento.objects.select_related("atendimento__cliente"), pk=self.kwargs["pk"])
+        return get_object_or_404(Recebimento.objects.select_related("atendimento__cliente", "atendimento__aluno"), pk=self.kwargs["pk"])
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
@@ -316,7 +316,7 @@ class RecebimentoEstornar(ModuloFinanceiro, FormView):
 
     @cached_property
     def object(self):
-        return get_object_or_404(Recebimento.objects.select_related("atendimento__cliente"), pk=self.kwargs["pk"])
+        return get_object_or_404(Recebimento.objects.select_related("atendimento__cliente", "atendimento__aluno"), pk=self.kwargs["pk"])
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)

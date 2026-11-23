@@ -43,7 +43,11 @@ def processar(arquivo):
     Devolve {conteudo, miniatura, content_type, nome_original} ou levanta ValidationError (mensagem em português).
     `miniatura` só existe para imagem.
     """
-    limite = limite_bytes()
+    return processar_com_limite(arquivo, limite_bytes())
+
+
+def processar_com_limite(arquivo, limite):
+    """O mesmo de `processar`, com o limite de tamanho (em bytes) escolhido por quem chama (ex.: certificados)."""
     if arquivo.size > limite:
         raise ValidationError(f"Arquivo muito grande. O tamanho máximo é {limite / 1024 / 1024:g} MB.")
     arquivo.seek(0)

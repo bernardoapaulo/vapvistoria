@@ -1,0 +1,15 @@
+"""Ajudas para os testes: todo aluno precisa de turma, então estas funções criam uma quando não é informada."""
+from datetime import date
+
+from cadastros.models import Aluno, Turma
+
+
+def criar_turma(nome="Turma de Teste", **extra):
+    dados = {"data_inicio": date(2026, 1, 10), "curso_outro": "Curso de teste"}
+    dados.update(extra)
+    turma, _ = Turma.objects.get_or_create(nome=nome, defaults=dados)
+    return turma
+
+
+def criar_aluno(nome="Aluno Teste", celular="3", turma=None, **extra):
+    return Aluno.objects.create(nome=nome, celular=celular, turma=turma or criar_turma(), **extra)

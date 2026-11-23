@@ -39,7 +39,7 @@
         {% for a in atendimentos %}
         <tr>
           <td data-rotulo="Data">{{ a.data_atendimento|date:"d/m/Y" }}</td>
-          <td data-rotulo="Cliente"><strong>{{ a.cliente.nome }}</strong></td>
+          <td data-rotulo="Cliente"><strong>{{ a.pessoa_nome }}</strong></td>
           <td data-rotulo="Serviço"><a href="{{ a.get_absolute_url }}">{{ a.tipo_servico.nome }}</a> {% include "partials/etiqueta_pagamento.html" %}</td>
           <td class="numero" data-rotulo="Saldo"><strong>{{ a.saldo|moeda }}</strong></td>
           <td data-rotulo="Atraso">{% if a.data_atendimento < hoje %}<span class="etiqueta etiqueta--fin-atrasado">{{ a.dias_de_atraso }} dia{{ a.dias_de_atraso|pluralize }}</span>{% else %}<span class="etiqueta etiqueta--fin-a_vencer">A vencer</span>{% endif %}</td>

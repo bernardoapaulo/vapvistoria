@@ -30,7 +30,7 @@ class InicioView(LoginRequiredMixin, TemplateView):
         ctx["total_veiculos"] = Veiculo.objects.count()
         ctx["total_servicos"] = TipoServico.objects.filter(ativo=True).count()
         ctx["total_em_aberto"] = Atendimento.objects.em_aberto().count()
-        ctx["recentes"] = Atendimento.objects.select_related("cliente", "tipo_servico")[:5]
+        ctx["recentes"] = Atendimento.objects.select_related("cliente", "aluno", "tipo_servico")[:5]
         if self.request.user.has_perm("atendimentos.view_atendimento"):
             ctx["resumo_mes"] = resumo_do_mes(com_valores=self.request.user.has_perm("atendimentos.ver_faturamento"))
         if self.request.user.has_perm("financeiro.ver_financeiro"):

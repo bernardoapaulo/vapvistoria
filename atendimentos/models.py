@@ -60,7 +60,9 @@ class Atendimento(models.Model):
         Status.CANCELADO: [Status.EM_ANDAMENTO],
     }
 
-    cliente = models.ForeignKey(Cliente, verbose_name="cliente", on_delete=models.PROTECT, related_name="atendimentos")
+    # Obrigatório, exceto em capacitação (lá a pessoa atendida é o aluno): ver clean().
+    cliente = models.ForeignKey(
+        Cliente, verbose_name="cliente", null=True, blank=True, on_delete=models.PROTECT, related_name="atendimentos")
     tipo_servico = models.ForeignKey(
         TipoServico, verbose_name="tipo de serviço", on_delete=models.PROTECT, related_name="atendimentos",
     )
@@ -129,7 +131,14 @@ class Atendimento(models.Model):
         ]
 
     def __str__(self):
-        return f"#{self.pk} - {self.tipo_servico} - {self.cliente}"
+        return f"#{self.pk} - {self.tipo_servico} - {self.pessoa_nome}"
+
+    @property
+    def pessoa_nome(self):
+        """Quem foi atendido: o cliente ou, na capacitação sem cliente, o aluno."""
+        if self.cliente_id:
+            return self.cliente.nome
+        return self.aluno.nome if self.aluno_id else "—"
 
     def get_absolute_url(self):
         return reverse("atendimento_detalhe", args=[self.pk])
@@ -171,6 +180,8 @@ class Atendimento(models.Model):
         if self.tipo_servico_id:
             categoria = self.tipo_servico.categoria
             nome_categoria = self.tipo_servico.get_categoria_display()
+            if not self.cliente_id and not self.categoria_exige_aluno(categoria):
+                erros["cliente"] = "Selecione o cliente."
             if self.categoria_exige_aluno(categoria):
                 if not self.aluno_id:
                     erros["aluno"] = f"Informe o aluno: o serviço de {nome_categoria.lower()} é feito por um aluno."

@@ -6,7 +6,7 @@
   <form method="post" class="cartao" novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="erro-geral">{{ form.non_field_errors }}</div>{% endif %}
-    <p>Estornar o recebimento de <strong>{{ object.valor|moeda }}</strong> ({{ object.get_forma_display }}, {{ object.data|date:"d/m/Y" }}) do atendimento <a href="{{ object.atendimento.get_absolute_url }}">#{{ object.atendimento.pk }}</a> de {{ object.atendimento.cliente.nome }}.</p>
+    <p>Estornar o recebimento de <strong>{{ object.valor|moeda }}</strong> ({{ object.get_forma_display }}, {{ object.data|date:"d/m/Y" }}) do atendimento <a href="{{ object.atendimento.get_absolute_url }}">#{{ object.atendimento.pk }}</a> de {{ object.atendimento.pessoa_nome }}.</p>
     <p class="campo__ajuda">O recebimento continua registrado como estornado (não é apagado), deixa de contar no caixa e a situação do pagamento do atendimento é recalculada.</p>
     <div class="campo{% if form.motivo.errors %} campo--com-erro{% endif %}">
       {{ form.motivo.label_tag }}

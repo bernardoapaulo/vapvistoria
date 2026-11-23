@@ -10,23 +10,61 @@
     </div>
   </div>
 
+  {% if object.turma.provisoria %}
+    <div class="aviso aviso--revisar" role="status">
+      <p>Este aluno está na turma provisória. {% if perms.cadastros.change_aluno %}<a href="{% url 'aluno_editar' object.pk %}">Escolha a turma correta</a>.{% endif %}</p>
+    </div>
+  {% endif %}
+
   <div class="cartao">
     <h2>Dados do aluno</h2>
     {% if object.foto %}
       <img class="foto-aluno" src="{% url 'aluno_documento' object.pk 'foto' %}" alt="Foto de {{ object.nome }}">
     {% endif %}
     <dl class="detalhes">
+      <div><dt>Turma</dt><dd>{% if perms.cadastros.view_turma %}<a href="{{ object.turma.get_absolute_url }}">{{ object.turma.nome }}</a>{% else %}{{ object.turma.nome }}{% endif %}
+        <span class="etiqueta etiqueta--turma-{{ object.turma.status }}">{{ object.turma.get_status_display }}</span></dd></div>
       <div><dt>CPF</dt><dd>{{ object.cpf_mascarado|default:"—" }}</dd></div>
       <div><dt>Nascimento</dt><dd>{{ object.data_nascimento|date:"d/m/Y"|default:"—" }}</dd></div>
       <div><dt>Sexo</dt><dd>{{ object.get_sexo_display|default:"—" }}</dd></div>
-      <div><dt>Celular</dt><dd>{{ object.celular }}</dd></div>
+      <div><dt>Celular</dt><dd>{{ object.celular|default:"—" }}</dd></div>
       <div><dt>E-mail</dt><dd>{{ object.email|default:"—" }}</dd></div>
-      <div><dt>Endereço</dt><dd>{{ object.endereco|default:"—" }}</dd></div>
+      <div><dt>Rua/logradouro</dt><dd>{{ object.endereco|default:"—" }}</dd></div>
+      <div><dt>Número</dt><dd>{{ object.numero|default:"—" }}</dd></div>
+      <div><dt>Bairro</dt><dd>{{ object.bairro|default:"—" }}</dd></div>
+      <div><dt>Cidade</dt><dd>{{ object.cidade|default:"—" }}</dd></div>
       <div><dt>CEP</dt><dd>{{ object.cep|default:"—" }}</dd></div>
       <div><dt>Cadastrado em</dt><dd>{{ object.data_cadastro|date:"d/m/Y" }}</dd></div>
-      <div><dt>Cliente vinculado</dt><dd>{% if object.cliente %}<a href="{{ object.cliente.get_absolute_url }}">{{ object.cliente.nome }}</a>{% else %}—{% endif %}</dd></div>
+      <div><dt>Origem do cadastro</dt><dd>{{ object.get_origem_display }}{% if object.importado_em %} em {{ object.importado_em|date:"d/m/Y" }}{% endif %}</dd></div>
     </dl>
     {% if object.observacoes %}<h2>Observações</h2><p>{{ object.observacoes|linebreaksbr }}</p>{% endif %}
+  </div>
+
+  <div class="cartao">
+    <h2>Certificado</h2>
+    {% if object.certificado %}
+      <p><span class="etiqueta etiqueta--ativo">Anexado</span>
+        em {{ object.certificado.enviado_em|date:"d/m/Y H:i" }}{% if object.certificado.nome_original %} · {{ object.certificado.nome_original }}{% endif %}</p>
+      <div class="acoes">
+        {% if pode_baixar %}<a class="btn" href="{% url 'aluno_certificado_baixar' object.pk %}">Baixar certificado</a>{% endif %}
+        {% if pode_anexar %}
+          <a class="btn btn--secundario" href="{% url 'aluno_certificado_anexar' object.pk %}">Trocar arquivo</a>
+          <form method="post" action="{% url 'aluno_certificado_remover' object.pk %}" data-confirmar="Remover o certificado deste aluno? O arquivo será apagado.">{% csrf_token %}
+            <button type="submit" class="btn btn--perigo">Remover certificado</button></form>
+        {% endif %}
+      </div>
+    {% else %}
+      <p><span class="etiqueta etiqueta--pendente">Certificado ainda não anexado</span></p>
+      {% if pode_anexar %}<div class="acoes"><a class="btn" href="{% url 'aluno_certificado_anexar' object.pk %}">Anexar certificado</a></div>{% endif %}
+    {% endif %}
+    {% if historico_certificado %}
+      <h3>Histórico do certificado</h3>
+      <ul class="lista-simples">
+        {% for h in historico_certificado %}
+          <li>{{ h.get_acao_display }} por {{ h.usuario.get_username|default:"—" }} em {{ h.data_hora|date:"d/m/Y H:i" }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
   </div>
 
   {% if perms.atendimentos.view_atendimento %}

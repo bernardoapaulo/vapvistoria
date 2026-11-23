@@ -12,7 +12,8 @@ from django.core.management.base import BaseCommand, CommandError
 
 from agenda.dados_ficticios import gerar_agendamentos
 from atendimentos.dados_ficticios import gerar_atendimentos
-from cadastros.models import Aluno, Cliente, Veiculo
+from cadastros.dados_ficticios import gerar_turmas_e_alunos
+from cadastros.models import Cliente, Veiculo
 from contas.permissoes import ADMINISTRADOR, FUNCIONARIO, criar_grupos
 from financeiro.dados_ficticios import gerar_despesas
 from regravacoes.dados_ficticios import gerar_regravacoes
@@ -56,19 +57,13 @@ def gerar_cpf(base):
 
 
 ALUNOS = [
-    # nome, cpf, celular, e-mail, nascimento, sexo, endereço, cep, cliente vinculado
-    ("Pedro Aluno Fictício", gerar_cpf("123456789"), "(11) 91111-0001", "pedro.aluno@exemplo.com",
-     date(1995, 3, 14), "M", "Rua Exemplo, 100 - Bairro Teste, Cidade Modelo", "01001-000", None),
-    ("Ana Estudante Exemplo", gerar_cpf("987654321"), "(11) 91111-0002", "ana.estudante@exemplo.com",
-     date(2000, 11, 2), "F", "Avenida Imaginária, 250 - Centro, Cidade Modelo", "02002-000", "Carla Teste Souza"),
-    ("Lucas Curso Teste", gerar_cpf("246813579"), "(11) 91111-0003", "",
-     date(1988, 7, 30), "M", "Travessa Fictícia, 45 - Vila Teste, Cidade Modelo", "03003-000", None),
-    ("Marina Curso Exemplo", gerar_cpf("135792468"), "(11) 91111-0004", "",
-     date(1992, 5, 21), "F", "Rua Inventada, 12 - Centro, Cidade Modelo", "04004-000", "Paulo Modelo Andrade"),
-    ("Rafael Treino Fictício", gerar_cpf("864209753"), "(11) 91111-0005", "",
-     date(1999, 1, 9), "M", "Alameda Teste, 300 - Jardim Modelo, Cidade Modelo", "05005-000", None),
-    ("Beatriz Aprendiz Teste", gerar_cpf("112233445"), "(11) 91111-0006", "",
-     date(1985, 9, 17), "F", "Rua Exemplo, 77 - Vila Fictícia, Cidade Modelo", "06006-000", "Fernanda Ficção Costa"),
+    # nome, cpf, celular, e-mail, nascimento, sexo, cep, turma (as ruas, bairros e cidades vêm de cadastros/dados_ficticios.py)
+    ("Pedro Aluno Fictício", gerar_cpf("123456789"), "(11) 91111-0001", "pedro.aluno@exemplo.com", date(1995, 3, 14), "M", "01001-000", "Turma 01/2026"),
+    ("Ana Estudante Exemplo", gerar_cpf("987654321"), "(11) 91111-0002", "ana.estudante@exemplo.com", date(2000, 11, 2), "F", "02002-000", "Turma 01/2026"),
+    ("Lucas Curso Teste", gerar_cpf("246813579"), "(11) 91111-0003", "", date(1988, 7, 30), "M", "03003-000", "Turma 02/2026"),
+    ("Marina Curso Exemplo", gerar_cpf("135792468"), "(11) 91111-0004", "", date(1992, 5, 21), "F", "04004-000", "Turma 02/2026"),
+    ("Rafael Treino Fictício", gerar_cpf("864209753"), "(11) 91111-0005", "", date(1999, 1, 9), "M", "05005-000", "Turma 03/2026"),
+    ("Beatriz Aprendiz Teste", gerar_cpf("112233445"), "(11) 91111-0006", "", date(1985, 9, 17), "F", "06006-000", "Turma 03/2026"),
 ]
 
 VEICULOS = [
@@ -154,16 +149,6 @@ class Command(BaseCommand):
             )
             clientes[nome] = cliente
 
-        for nome, cpf, celular, email, nasc, sexo, endereco, cep, cliente_nome in ALUNOS:
-            dados = {"cpf": cpf, "celular": celular, "email": email, "data_nascimento": nasc,
-                     "sexo": sexo, "endereco": endereco, "cep": cep, "cliente": clientes.get(cliente_nome)}
-            aluno, criado = Aluno.objects.get_or_create(nome=nome, defaults=dados)
-            if not criado and not aluno.cpf:
-                # Aluno fictício criado numa versão anterior (sem os campos novos): completa os dados.
-                for campo, valor in dados.items():
-                    setattr(aluno, campo, valor)
-                aluno.save()
-
         for placa, marca, modelo, ano, cor, dono in VEICULOS:
             Veiculo.objects.get_or_create(
                 placa=placa,
@@ -175,6 +160,15 @@ class Command(BaseCommand):
             TipoServico.objects.get_or_create(
                 nome=nome, defaults={"categoria": categoria, "valor_padrao": valor},
             )
+
+        alunos_base = [
+            {"nome": nome, "cpf": cpf, "celular": celular, "email": email, "data_nascimento": nasc, "sexo": sexo,
+             "cep": cep, "turma": turma}
+            for nome, cpf, celular, email, nasc, sexo, cep, turma in ALUNOS
+        ]
+        novos_alunos = gerar_turmas_e_alunos(usuarios, alunos_base)
+        if novos_alunos:
+            self.stdout.write(f"{novos_alunos} alunos fictícios gerados em 4 turmas (alguns com certificado de exemplo).")
 
         criados = gerar_atendimentos(usuarios, refazer=options["refazer_atendimentos"])
         if criados:

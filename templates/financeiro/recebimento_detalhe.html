@@ -18,7 +18,7 @@
       <div><dt>Data do recebimento</dt><dd>{{ object.data|date:"d/m/Y" }}</dd></div>
       <div><dt>Forma de pagamento</dt><dd>{{ object.get_forma_display }}</dd></div>
       <div><dt>Atendimento</dt><dd><a href="{{ object.atendimento.get_absolute_url }}">#{{ object.atendimento.pk }} · {{ object.atendimento.tipo_servico.nome }}</a></dd></div>
-      <div><dt>Cliente</dt><dd><a href="{{ object.atendimento.cliente.get_absolute_url }}">{{ object.atendimento.cliente.nome }}</a></dd></div>
+      <div><dt>{% if object.atendimento.cliente %}Cliente{% else %}Aluno{% endif %}</dt><dd>{% if object.atendimento.cliente %}<a href="{{ object.atendimento.cliente.get_absolute_url }}">{{ object.atendimento.cliente.nome }}</a>{% else %}{{ object.atendimento.pessoa_nome }}{% endif %}</dd></div>
       <div><dt>Observação</dt><dd>{{ object.observacao|default:"—" }}</dd></div>
       <div><dt>Registrado por</dt><dd>{{ object.criado_por.get_username|default:"—" }} em {{ object.criado_em|date:"d/m/Y H:i" }}</dd></div>
       <div><dt>Última alteração</dt><dd>{{ object.alterado_por.get_username|default:"—" }} em {{ object.alterado_em|date:"d/m/Y H:i" }}</dd></div>

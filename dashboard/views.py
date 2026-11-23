@@ -72,7 +72,7 @@ class ExportarCsv(PermissionRequiredMixin, View):
         for a in services.linhas_para_exportar(f):
             formas = ", ".join(dict.fromkeys(r.get_forma_display() for r in a.recebimentos_validos))
             w.writerow([
-                f"{a.data_atendimento:%d/%m/%Y}", texto_seguro(a.cliente.nome), texto_seguro(a.tipo_servico.nome),
+                f"{a.data_atendimento:%d/%m/%Y}", texto_seguro(a.pessoa_nome), texto_seguro(a.tipo_servico.nome),
                 a.tipo_servico.get_categoria_display(), numero_br(a.valor_cobrado), numero_br(a.desconto),
                 numero_br(a.valor_final), a.get_situacao_pagamento_display(), numero_br(a.valor_pago), formas,
             ])

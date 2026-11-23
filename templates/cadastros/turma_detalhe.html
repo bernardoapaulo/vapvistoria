@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}{{ object.nome }}{% endblock %}
+{% block conteudo %}
+  <div class="cabecalho-pagina">
+    <h1>{{ object.nome }} <span class="etiqueta etiqueta--turma-{{ object.status }}">{{ object.get_status_display }}</span>
+      {% if object.provisoria %}<span class="etiqueta etiqueta--pendente">Provisória</span>{% endif %}</h1>
+    <div class="acoes">
+      {% if perms.cadastros.add_aluno %}<a class="btn" href="{% url 'aluno_novo' %}?turma={{ object.pk }}">Novo aluno nesta turma</a>{% endif %}
+      {% if perms.cadastros.change_turma %}<a class="btn btn--secundario" href="{% url 'turma_editar' object.pk %}">Editar</a>{% endif %}
+      {% if perms.cadastros.delete_turma %}<a class="btn btn--perigo" href="{% url 'turma_excluir' object.pk %}">Excluir</a>{% endif %}
+      <a class="btn btn--secundario" href="{% url 'turma_lista' %}">Voltar</a>
+    </div>
+  </div>
+  {% include "partials/abas_alunos.html" with aba="turmas" %}
+
+  {% if object.provisoria %}
+    <div class="aviso aviso--revisar" role="status"><p>Turma provisória criada na migração. Mova cada aluno para a turma correta; depois ela pode ser excluída.</p></div>
+  {% endif %}
+  {% if object.aviso_datas %}<div class="aviso" role="status"><p>{{ object.aviso_datas }}</p></div>{% endif %}
+  {% if vagas_excedidas %}
+    <div class="aviso" role="status"><p><strong>Atenção:</strong> a turma tem {{ total_alunos }} alunos para {{ object.vagas }} vaga{{ object.vagas|pluralize }} ({{ vagas_excedidas }} a mais).</p></div>
+  {% endif %}
+
+  <div class="cartao">
+    <h2>Dados da turma</h2>
+    <dl class="detalhes">
+      <div><dt>Curso</dt><dd>{{ object.curso_nome|default:"—" }}</dd></div>
+      <div><dt>Início</dt><dd>{{ object.data_inicio|date:"d/m/Y" }}{% if object.datas_aproximadas %} (aproximada){% endif %}</dd></div>
+      <div><dt>Término</dt><dd>{{ object.data_termino|date:"d/m/Y"|default:"—" }}</dd></div>
+      <div><dt>Dias e horário</dt><dd>{{ object.dias_horario|default:"—" }}</dd></div>
+      <div><dt>Carga horária</dt><dd>{% if object.carga_horaria %}{{ object.carga_horaria }} h{% else %}—{% endif %}</dd></div>
+      <div><dt>Instrutor</dt><dd>{{ object.instrutor|default:"—" }}</dd></div>
+      <div><dt>Local</dt><dd>{{ object.local|default:"—" }}</dd></div>
+      <div><dt>Vagas</dt><dd>{% if object.vagas %}{{ object.vagas }}{% if vagas_livres is not None %} ({{ vagas_livres }} livre{{ vagas_livres|pluralize }}){% endif %}{% else %}Sem limite definido{% endif %}</dd></div>
+      <div><dt>Alunos</dt><dd>{{ total_alunos }}</dd></div>
+      <div><dt>Certificados</dt><dd>{{ com_certificado }} anexado{{ com_certificado|pluralize }}{% if pendentes %}, <span class="etiqueta etiqueta--pendente">{{ pendentes }} pendente{{ pendentes|pluralize }}</span>{% endif %}</dd></div>
+      <div><dt>Criada por</dt><dd>{{ object.criado_por.get_username|default:"—" }} em {{ object.criado_em|date:"d/m/Y" }}</dd></div>
+      <div><dt>Última alteração</dt><dd>{{ object.atualizado_em|date:"d/m/Y H:i" }}</dd></div>
+      <div><dt>Origem</dt><dd>{{ object.get_origem_display }}{% if object.importado_em %} em {{ object.importado_em|date:"d/m/Y" }}{% endif %}</dd></div>
+    </dl>
+    {% if object.observacoes %}<h2>Observações</h2><p>{{ object.observacoes|linebreaksbr }}</p>{% endif %}
+  </div>
+
+  <div class="cartao">
+    <h2>Alunos da turma ({{ total_alunos }})</h2>
+    {% if alunos %}
+    <div class="tabela-wrap">
+    <table class="responsiva">
+      <thead><tr><th>Aluno</th><th>Celular</th><th>Certificado</th>{% if pode_mover %}<th>Mover para outra turma</th>{% endif %}</tr></thead>
+      <tbody>
+        {% for a in alunos %}
+        <tr>
+          <td data-rotulo="Aluno"><a href="{{ a.get_absolute_url }}"><strong>{{ a.nome }}</strong></a></td>
+          <td data-rotulo="Celular">{{ a.celular|default:"—" }}</td>
+          <td data-rotulo="Certificado">
+            {% if a.certificado %}
+              <span class="etiqueta etiqueta--ativo">Anexado</span>
+              {% if pode_baixar %}<a class="btn btn--secundario btn--pequeno" href="{% url 'aluno_certificado_baixar' a.pk %}">Baixar certificado</a>{% endif %}
+            {% else %}
+              <span class="etiqueta etiqueta--pendente">Certificado ainda não anexado</span>
+              {% if pode_anexar %}<a class="btn btn--secundario btn--pequeno" href="{% url 'aluno_certificado_anexar' a.pk %}">Anexar</a>{% endif %}
+            {% endif %}
+          </td>
+          {% if pode_mover %}
+          <td data-rotulo="Mover para">
+            <form method="post" action="{% url 'turma_aluno_mover' object.pk a.pk %}" class="form-linha" data-confirmar="Mover {{ a.nome }} para outra turma?">{% csrf_token %}
+              <label class="so-leitor" for="destino-{{ a.pk }}">Turma de destino de {{ a.nome }}</label>
+              <select id="destino-{{ a.pk }}" name="destino" required>
+                <option value="">Escolha a turma</option>
+                {% for t in outras_turmas %}<option value="{{ t.pk }}">{{ t.nome }}</option>{% endfor %}
+              </select>
+              <button type="submit" class="btn btn--secundario btn--pequeno">Mover</button>
+            </form>
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}
+      <p class="vazio">Esta turma ainda não tem alunos.</p>
+    {% endif %}
+  </div>
+
+  {% if pode_mover %}
+  <div class="cartao">
+    <h2>Adicionar aluno já cadastrado</h2>
+    <form method="post" action="{% url 'turma_aluno_adicionar' object.pk %}" class="form-linha" data-adicionar-aluno>{% csrf_token %}
+      <div class="campo" data-aluno-campo>
+        <label for="id_aluno_add">Aluno</label>
+        <select id="id_aluno_add" name="aluno">
+          <option value="">Selecione o aluno</option>
+          {% for a in alunos_de_fora %}<option value="{{ a.pk }}">{{ a.nome }} ({{ a.turma.nome }})</option>{% endfor %}
+        </select>
+        <div class="campo__ajuda">O aluno sai da turma em que está e passa para esta, pois cada aluno tem uma só turma.</div>
+      </div>
+      <button type="submit" class="btn">Adicionar à turma</button>
+    </form>
+  </div>
+  {% endif %}
+{% endblock %}
+{% block scripts %}
+  <script src="{% static 'js/vap_form.js' %}"></script>
+  <script src="{% static 'js/turma_detalhe.js' %}"></script>
+{% endblock %}

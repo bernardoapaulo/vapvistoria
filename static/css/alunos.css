@@ -1,0 +1,30 @@
+/* Alunos e Turmas: etiquetas de status da turma, filtros recolhíveis, chips dos filtros ativos. Só usa tokens (tokens.css). */
+.etiqueta--turma-planejada { background: var(--cor-status-solicitado-fundo); color: var(--cor-status-solicitado); }
+.etiqueta--turma-em_andamento { background: var(--cor-status-em_andamento-fundo); color: var(--cor-status-em_andamento); }
+.etiqueta--turma-concluida { background: var(--cor-status-concluido-fundo); color: var(--cor-status-concluido); }
+.etiqueta--turma-cancelada { background: var(--cor-status-cancelado-fundo); color: var(--cor-status-cancelado); }
+
+.filtros__resumo { cursor: pointer; font-weight: 600; color: var(--cor-titulo); min-height: var(--toque); display: flex; align-items: center; gap: var(--esp-sm); }
+.filtros__resumo:focus-visible { outline: 3px solid var(--cor-foco); outline-offset: 2px; }
+.filtros[open] .filtros__resumo { margin-bottom: var(--esp-md); }
+
+.resultado-filtros { margin-bottom: var(--esp-md); }
+.resultado-filtros__total { margin: var(--esp-xs) 0 0; font-size: var(--texto-sm); color: var(--cor-texto-suave); }
+.chips-filtro { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--esp-xs); }
+.chips-filtro li {
+  display: inline-flex; align-items: center; gap: var(--esp-xs); padding: 0.2rem 0.3rem 0.2rem 0.7rem;
+  border: 1px solid var(--vidro-borda); border-radius: 999px; background: var(--cor-superficie-3); font-size: var(--texto-sm);
+}
+.chips-filtro li:not(:has(a)) { padding-right: 0.7rem; }
+.chip-remover {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 1.75rem; min-height: 1.75rem;
+  border-radius: 50%; color: var(--cor-titulo); text-decoration: none; font-weight: 700;
+}
+.chip-remover:hover { background: var(--cor-erro-fundo); color: var(--cor-erro); }
+.chip-remover:focus-visible { outline: 3px solid var(--cor-foco); outline-offset: 1px; }
+
+.form-linha { display: flex; flex-wrap: wrap; gap: var(--esp-sm); align-items: flex-end; }
+.form-linha .campo { flex: 1; min-width: 220px; margin-bottom: 0; }
+.form-linha select { min-width: 180px; }
+.lista-simples { margin: var(--esp-xs) 0 0; padding-left: 1.2rem; color: var(--cor-texto-suave); font-size: var(--texto-sm); }
+.aluno-form-aviso { margin-bottom: var(--esp-md); }

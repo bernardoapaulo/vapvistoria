@@ -139,6 +139,20 @@ App `vip_preparacao/` (menu "Vip/Preparação", sub-abas **Todas** e **Novo**, p
 - **Armazenamento:** `vip_preparacao/armazenamento.py`. Local por padrão; para produção, `FOTOS_STORAGE=s3` (Cloudflare R2/S3; ver o cabeçalho do arquivo; precisa de `pip install django-storages[s3]`). Em hospedagem de disco temporário (Vercel), as fotos locais se perdem a cada deploy.
 - **Dados fictícios:** `python manage.py popular_dados` cria 15 registros (mistura de etapas, atrasados e 3 concluídos com recebimento), com fotos de exemplo geradas por código. Para recriar só esses: `python manage.py popular_dados --refazer-vip`.
 
+## Alunos, Turmas e Certificados (módulo "Alunos")
+
+Sub-abas **Alunos** e **Turmas** (mesmo componente `.abas` do Financeiro). O acesso continua na central de acesso (`ACESSO_POR_PERFIL`): por padrão o Funcionário **não** vê Alunos nem Turmas, e o servidor barra qualquer endereço sob `/alunos/` (telas, certificados e exportação).
+
+- **Endereço do aluno:** `endereco` agora é a **Rua/logradouro** (mesmos dados, só o rótulo mudou), mais **Número**, **Bairro** e **Cidade** (opcionais). Cidade e bairro são padronizados ao salvar ("serra", " SERRA " e "Serra" viram "Serra"; ignora acento e maiúsculas e reaproveita a grafia que já existe) e o formulário sugere os valores já usados.
+- **Cliente vinculado removido.** A migração informa quantos vínculos existiam. No Atendimento, o **cliente é opcional só em capacitação** (quem faz o curso é o aluno); nos demais serviços continua obrigatório. Dashboard (clientes novos/recorrentes e top clientes) ignora atendimentos sem cliente; "alunos atendidos" conta pelo aluno. Os números antigos não mudam, pois todo atendimento antigo já tinha cliente.
+- **Turma:** nome/código único, curso (tipo de serviço de Capacitação ou texto livre), início, término (opcional), dias e horário, carga horária, instrutor, local, vagas (opcional), status escolhido (Planejada, Em andamento, Concluída, Cancelada), observações, quem criou e datas. Término antes do início é recusado; passar das vagas e status incompatível com as datas só **avisam**. Turmas antigas aceitam "datas aproximadas".
+- **Todo aluno tem uma turma** (uma por aluno; várias turmas ao longo do tempo fica para uma etapa futura). O cadastro tem busca de turma e "Cadastrar nova turma" sem perder o que foi digitado. Turma com alunos **não pode ser excluída**; aluno com atendimento também não. No detalhe da turma: alunos, contagem, mover para outra turma, adicionar aluno já cadastrado e os botões de certificado.
+- **Migração:** os alunos que já existiam vão para a turma provisória **"Sem turma (migração)"**; a lista de alunos mostra um aviso e o filtro "Só alunos sem turma definida" para regularizar. Depois de esvaziada, a turma provisória pode ser excluída.
+- **Certificado:** um arquivo por aluno (PDF, JPEG ou PNG; conteúdo verificado de verdade; limite `CERTIFICADO_MAX_MB`, padrão 10 MB; nome aleatório). Fica no armazenamento privado (o mesmo do Vip/Regravações: `FOTOS_STORAGE=s3` na hospedagem) e só sai pela rota `/alunos/<id>/certificado/baixar/` com login e permissão, com o nome "Certificado - Nome - Turma.pdf". Sem arquivo aparece "Certificado ainda não anexado". Anexar, trocar, remover e baixar ficam no histórico (quem e quando). **O sistema não gera certificados.** Na Vercel o disco é temporário: configure o S3/R2 antes de anexar de verdade.
+- **Filtros** (na URL, com etiquetas dos filtros ativos, contagem, "Limpar filtros" e painel recolhível no celular): alunos por busca (nome, celular, e-mail, cidade, bairro), turma, cidade, bairro, período (cadastro, início ou término da turma), status da turma e certificado; turmas por busca, status, períodos, curso, instrutor, quantidade de alunos e certificados pendentes. **Exportar CSV** (Excel; só Administrador; sem CPF) da lista filtrada.
+- **Preparado para a importação dos alunos antigos** (a importação ainda não existe): `origem` (manual ou importado) e `importado_em` no aluno e na turma, campos de contato/endereço opcionais no banco e turmas com datas aproximadas. Para evitar duplicados na importação: CPF (já único) e, sem CPF, nome normalizado + celular (ou e-mail), com tela de conferência.
+- **Dados fictícios:** `python manage.py popular_dados` cria 4 turmas (2 concluídas, 1 em andamento, 1 planejada), cerca de 14 alunos com endereços inventados e certificados de exemplo (PDF gerado por código).
+
 ## Acesso por módulo (Funcionário restrito)
 
 O Funcionário **só enxerga Clientes, Serviços e Vip/Preparação**. Os outros módulos (Início, Alunos, Veículos, Atendimentos, Agenda, Dashboard, Financeiro e o admin do Django) ficam **ocultos, não apagados**: o código, os dados e as permissões do banco continuam como estão.
@@ -155,7 +169,7 @@ Pelo painel `/admin/`, como **Administrador** (conta com "Membro da equipe" marc
 
 ## Limpar os dados de teste e colocar em uso
 
-`python manage.py limpar_dados_teste` mostra o que seria apagado; com `--confirmar` apaga clientes, alunos, veículos, atendimentos, agendamentos, recebimentos, despesas, fechamentos, auditoria, registros Vip (com fotos) e os tipos de serviço. **Fica** o resto: usuários (menos o fictício `funcionario_teste`), grupos, categorias de despesa e horário de funcionamento. Na Vercel: defina `LIMPAR_DADOS_TESTE=SIM`, faça *Redeploy* e depois apague a variável (o comando só age se os dados fictícios ainda existirem, então deixá-la ligada não apaga dados reais). Não deixe `CARREGAR_DADOS_FICTICIOS` ligada junto. Depois da limpeza, cadastre os serviços reais em **Serviços**.
+`python manage.py limpar_dados_teste` mostra o que seria apagado; com `--confirmar` apaga clientes, alunos (com turmas e certificados), veículos, atendimentos, agendamentos, recebimentos, despesas, fechamentos, auditoria, registros Vip (com fotos) e os tipos de serviço. **Fica** o resto: usuários (menos o fictício `funcionario_teste`), grupos, categorias de despesa e horário de funcionamento. Na Vercel: defina `LIMPAR_DADOS_TESTE=SIM`, faça *Redeploy* e depois apague a variável (o comando só age se os dados fictícios ainda existirem, então deixá-la ligada não apaga dados reais). Não deixe `CARREGAR_DADOS_FICTICIOS` ligada junto. Depois da limpeza, cadastre os serviços reais em **Serviços**.
 
 ## Regravações (módulo só do Administrador)
 
@@ -176,7 +190,7 @@ App `regravacoes/` (menu **Regravações**, **Parceiros** e **Técnicos**; abas 
 ```
 config/      configurações do Django (settings lê o .env) e URLs
 contas/      login/logout, página inicial, grupos e comandos (criar_grupos, popular_dados)
-cadastros/   Cliente, Aluno, Veículo (modelos, formulários, validadores, views)
+cadastros/   Cliente, Aluno, Turma, Certificado, Veículo (modelos, formulários, filtros, validadores, views)
   crud.py    views genéricas de CRUD reutilizadas por todos os cadastros
 servicos/    Tipo de serviço
 atendimentos/ Atendimento, HistoricoAtendimento, regras, formulário e telas

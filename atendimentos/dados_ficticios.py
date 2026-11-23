@@ -123,7 +123,7 @@ def gerar_atendimentos(usuarios, quantidade=320, refazer=False):
 
     servicos = list(TipoServico.objects.filter(ativo=True))
     veiculos = list(Veiculo.objects.all())
-    alunos = list(Aluno.objects.select_related("cliente"))
+    alunos = list(Aluno.objects.all())
     clientes = list(Cliente.objects.all())
     formas = [f for f, _ in FormaPagamento.choices]
     # Do 6º cliente em diante, cada um "chega" mais tarde (há quantos dias fez o 1º serviço):
@@ -140,13 +140,14 @@ def gerar_atendimentos(usuarios, quantidade=320, refazer=False):
 
         if Atendimento.categoria_exige_aluno(tipo.categoria):
             aluno = rnd.choice(alunos)
-            cliente, veiculo = (aluno.cliente or rnd.choice(clientes)), None
+            # capacitação: a maioria sem cliente (a pessoa atendida é o aluno), uma parte com cliente (ex.: empresa que paga)
+            cliente, veiculo = (rnd.choice(clientes) if rnd.random() < 0.3 else None), None
         else:
             # pesos decrescentes: os primeiros veículos (clientes) voltam mais vezes = recorrentes
             aluno, veiculo = None, rnd.choices(veiculos, weights=[1 / (i + 1) ** 0.7 for i in range(len(veiculos))])[0]
             cliente = veiculo.proprietario
 
-        desde = cliente_desde.get(cliente.pk)
+        desde = cliente_desde.get(cliente.pk) if cliente else None
         if desde is not None and dias_atras > desde:
             dias_atras = rnd.randint(-10, desde)
             data = hoje - timedelta(days=dias_atras)

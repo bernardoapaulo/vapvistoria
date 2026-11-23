@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block titulo %}Certificado de {{ aluno.nome }}{% endblock %}
+{% block conteudo %}
+  <h1>{% if aluno.certificado %}Trocar{% else %}Anexar{% endif %} certificado</h1>
+  <form method="post" enctype="multipart/form-data" class="cartao" novalidate>
+    {% csrf_token %}
+    <p><strong>{{ aluno.nome }}</strong> · {{ aluno.turma.nome }}</p>
+    {% if aluno.certificado %}<p class="campo__ajuda">Já existe um certificado anexado. Enviar outro arquivo substitui o atual.</p>{% endif %}
+    {% if form.non_field_errors %}<div class="erro-geral" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="campo{% if form.arquivo.errors %} campo--com-erro{% endif %}">
+      {{ form.arquivo.label_tag }}
+      <input type="file" name="arquivo" id="{{ form.arquivo.id_for_label }}" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required>
+      <div class="campo__ajuda">{{ form.arquivo.help_text }}</div>
+      {% for erro in form.arquivo.errors %}<div class="campo__erro">{{ erro }}</div>{% endfor %}
+    </div>
+    <div class="acoes">
+      <button type="submit" class="btn">Salvar certificado</button>
+      <a class="btn btn--secundario" href="{{ aluno.get_absolute_url }}">Cancelar</a>
+    </div>
+  </form>
+{% endblock %}

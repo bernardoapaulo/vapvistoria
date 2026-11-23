@@ -11,7 +11,7 @@ from django.test import TestCase
 
 from agenda.models import Agendamento, HorarioFuncionamento
 from atendimentos.models import Atendimento, HistoricoAtendimento
-from cadastros.models import Cliente, Veiculo
+from cadastros.models import Aluno, CertificadoAluno, Cliente, HistoricoCertificado, Turma, Veiculo
 from contas.permissoes import FUNCIONARIO
 from financeiro.models import CategoriaDespesa, Despesa, FechamentoMes, Recebimento, RegistroAuditoria
 from servicos.models import TipoServico
@@ -23,7 +23,7 @@ from vip_preparacao.models import FotoVip, ItemServicoVip, RegistroVip
 Usuario = get_user_model()
 MODELOS = (FotoVip, ItemServicoVip, RegistroVip, DocumentoEmitido, SequenciaDocumento, AnexoRegravacao, RegistroRegravacao,
            Parceiro, Tecnico, Agendamento, Recebimento, Despesa, FechamentoMes, RegistroAuditoria,
-           HistoricoAtendimento, Atendimento, Veiculo, Cliente, TipoServico)
+           HistoricoAtendimento, Atendimento, HistoricoCertificado, CertificadoAluno, Aluno, Turma, Veiculo, Cliente, TipoServico)
 
 
 def rodar(*args, **kw):
@@ -36,7 +36,7 @@ class LimpezaDosDadosDeTesteTest(TestCase):
     def setUp(self):
         self.pasta = tempfile.mkdtemp(prefix="limpeza_")
         self.addCleanup(shutil.rmtree, self.pasta, ignore_errors=True)
-        armazenamentos = [FotoVip._meta.get_field(n).storage for n in ("imagem", "miniatura")] +                          [AnexoRegravacao._meta.get_field(n).storage for n in ("arquivo", "miniatura")]
+        armazenamentos = [FotoVip._meta.get_field(n).storage for n in ("imagem", "miniatura")] +                          [AnexoRegravacao._meta.get_field(n).storage for n in ("arquivo", "miniatura")] +                          [CertificadoAluno._meta.get_field("arquivo").storage]
         for armazenamento in armazenamentos:           # as fotos e anexos de exemplo vão para uma pasta temporária
             for atributo in ("base_location", "location"):
                 armazenamento.__dict__[atributo] = self.pasta

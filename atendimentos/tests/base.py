@@ -6,7 +6,8 @@ from django.contrib.auth.models import Group
 from django.test import TestCase, override_settings
 
 from atendimentos.models import Atendimento
-from cadastros.models import Aluno, Cliente, Veiculo
+from cadastros.models import Cliente, Veiculo
+from cadastros.tests.fabrica import criar_aluno
 from contas.permissoes import ADMINISTRADOR, FUNCIONARIO
 from servicos.models import TipoServico
 
@@ -37,7 +38,7 @@ class BaseAtendimentoTest(TestCase):
             placa="ABC1234", marca="Fiat", modelo="Uno", ano=2012, cor="Branco", proprietario=cls.cliente)
         cls.veiculo_outro = Veiculo.objects.create(
             placa="XYZ9876", marca="Ford", modelo="Ka", ano=2015, cor="Azul", proprietario=cls.outro_cliente)
-        cls.aluno = Aluno.objects.create(nome="Aluno Teste", celular="3")
+        cls.aluno = criar_aluno()
 
         cls.vistoria = TipoServico.objects.create(nome="Vistoria", categoria=Cat.VISTORIA, valor_padrao="250.00")
         cls.limpeza = TipoServico.objects.create(nome="Limpeza", categoria=Cat.LIMPEZA, valor_padrao="100.00")

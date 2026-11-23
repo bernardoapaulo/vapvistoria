@@ -1,17 +1,24 @@
+from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.db.models import Count
 from django.http import FileResponse, Http404
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
+from django.views.generic import ListView
 
 from agenda.models import Agendamento
 from contas.acesso import pode_acessar
+from dashboard.exportacao import resposta_csv, texto_seguro
 
-from .crud import CriarCrud, DetalheCrud, EditarCrud, ExcluirCrud, ListaCrud
-from .forms import AlunoForm, ClienteForm, VeiculoForm
-from .models import Aluno, Cliente, Veiculo
+from . import certificados
+from .crud import CriarCrud, DetalheCrud, EditarCrud, ExcluirCrud, ListaCrud, PermissaoCrudMixin
+from .filtros import FiltroAluno, alunos_filtrados
+from .forms import AlunoForm, CertificadoForm, ClienteForm, VeiculoForm
+from .models import Aluno, CertificadoAluno, Cliente, Turma, Veiculo
 
 
 class HistoricoServicosMixin:
@@ -84,15 +91,81 @@ class ClienteExcluir(ExcluirCrud):
 
 
 # ---------- Alunos ----------
-class AlunoLista(ListaCrud):
+def aviso_de_vagas(request, turma):
+    """Avisa (sem bloquear) quando a turma passou do número de vagas."""
+    if turma.vagas:
+        total = turma.alunos.count()
+        if total > turma.vagas:
+            messages.warning(request, f"Atenção: a turma {turma.nome} tem {total} alunos para {turma.vagas} vaga(s).")
+
+
+def _opcoes_de_endereco():
+    cidades = Aluno.objects.exclude(cidade="").values_list("cidade", flat=True).distinct().order_by("cidade")
+    bairros = Aluno.objects.exclude(bairro="").values_list("bairro", flat=True).distinct().order_by("bairro")
+    return list(cidades), list(bairros)
+
+
+class AlunoLista(PermissaoCrudMixin, ListView):
+    acao = "view"
     model = Aluno
     template_name = "cadastros/aluno_lista.html"
-    campos_busca = ["nome", "celular", "email", "cpf"]
+    paginate_by = settings.ITENS_POR_PAGINA
+
+    def get_queryset(self):
+        self.filtro, qs = alunos_filtrados(self.request.GET)
+        return qs
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        u = self.request.user
+        parametros = self.request.GET.copy()
+        parametros.pop("page", None)
+        cidades, bairros = _opcoes_de_endereco()
+        ctx.update(
+            filtro=self.filtro, f=self.request.GET, termo=self.filtro.valor("q") or "", querystring=parametros.urlencode(),
+            etiquetas=self.filtro.etiquetas(), total_filtros=self.filtro.total_ativos,
+            turmas=Turma.objects.order_by("-data_inicio", "nome").only("id", "nome", "provisoria"),
+            cidades=cidades, bairros=bairros, campos_data=FiltroAluno.CAMPOS_DATA, ordens=FiltroAluno.ORDENS,
+            status_opcoes=Turma.Status.choices,
+            sem_turma=Aluno.objects.filter(turma__provisoria=True).count(),
+            pode_exportar=u.has_perm("cadastros.exportar_alunos"),
+            pode_baixar=u.has_perm("cadastros.baixar_certificado"),
+            pode_anexar=u.has_perm("cadastros.anexar_certificado"),
+        )
+        return ctx
+
+
+class AlunoExportar(PermissionRequiredMixin, View):
+    """CSV (Excel) da lista JÁ FILTRADA, só para quem tem a permissão. Sem CPF, documentos nem data de nascimento."""
+    permission_required = "cadastros.exportar_alunos"
+
+    def get(self, request):
+        _, qs = alunos_filtrados(request.GET)
+        resposta, escritor = resposta_csv(f"alunos-{timezone.localdate():%Y-%m-%d}.csv")
+        escritor.writerow(["Nome", "Celular", "E-mail", "Cidade", "Bairro", "Turma", "Status da turma",
+                           "Cadastro", "Certificado"])
+        for a in qs.iterator():
+            escritor.writerow([texto_seguro(x) for x in (
+                a.nome, a.celular, a.email, a.cidade, a.bairro, a.turma.nome, a.turma.get_status_display(),
+                a.data_cadastro.strftime("%d/%m/%Y"), "Anexado" if hasattr(a, "certificado") else "Ainda não anexado")])
+        return resposta
 
 
 class AlunoDetalhe(HistoricoServicosMixin, DetalheCrud):
     model = Aluno
     template_name = "cadastros/aluno_detalhe.html"
+
+    def get_queryset(self):
+        return Aluno.objects.select_related("turma", "turma__curso", "certificado")
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        u = self.request.user
+        ctx["pode_baixar"] = u.has_perm("cadastros.baixar_certificado")
+        ctx["pode_anexar"] = u.has_perm("cadastros.anexar_certificado")
+        if ctx["pode_anexar"] or ctx["pode_baixar"]:
+            ctx["historico_certificado"] = self.object.historico_certificado.select_related("usuario")[:20]
+        return ctx
 
 
 class AlunoDocumento(PermissionRequiredMixin, View):
@@ -116,21 +189,88 @@ class AlunoDocumento(PermissionRequiredMixin, View):
         return resposta
 
 
-class AlunoCriar(CriarCrud):
+class _FormularioAluno:
+    template_name = "cadastros/aluno_form.html"
     model = Aluno
     form_class = AlunoForm
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["cidades"], ctx["bairros"] = _opcoes_de_endereco()
+        ctx["pode_cadastrar_turma"] = self.request.user.has_perm("cadastros.add_turma")
+        return ctx
+
+    def form_valid(self, form):
+        resposta = super().form_valid(form)
+        aviso_de_vagas(self.request, self.object.turma)
+        return resposta
+
+
+class AlunoCriar(_FormularioAluno, CriarCrud):
     extra_context = {"titulo": "Novo aluno", "url_voltar": reverse_lazy("aluno_lista")}
 
+    def get_initial(self):
+        inicial = super().get_initial()
+        turma = self.request.GET.get("turma", "")
+        if turma.isdigit():
+            inicial["turma"] = int(turma)
+        return inicial
 
-class AlunoEditar(EditarCrud):
-    model = Aluno
-    form_class = AlunoForm
+
+class AlunoEditar(_FormularioAluno, EditarCrud):
     extra_context = {"titulo": "Editar aluno"}
 
 
 class AlunoExcluir(ExcluirCrud):
     model = Aluno
     success_url = reverse_lazy("aluno_lista")
+
+
+# ---------- Certificado do aluno ----------
+class CertificadoAnexar(PermissionRequiredMixin, View):
+    permission_required = "cadastros.anexar_certificado"
+
+    def get(self, request, pk):
+        aluno = get_object_or_404(Aluno.objects.select_related("turma", "certificado"), pk=pk)
+        return render(request, "cadastros/certificado_form.html", {"aluno": aluno, "form": CertificadoForm()})
+
+    def post(self, request, pk):
+        aluno = get_object_or_404(Aluno.objects.select_related("turma", "certificado"), pk=pk)
+        form = CertificadoForm(request.POST, request.FILES)
+        if not form.is_valid():
+            messages.error(request, "Não foi possível anexar o certificado. Corrija o que está indicado.")
+            return render(request, "cadastros/certificado_form.html", {"aluno": aluno, "form": form})
+        acao = certificados.anexar(aluno, form.dados, request.user)
+        messages.success(request, "Certificado trocado." if acao == certificados.ACOES.TROCADO else "Certificado anexado.")
+        return redirect(aluno)
+
+
+class CertificadoRemover(PermissionRequiredMixin, View):
+    permission_required = "cadastros.anexar_certificado"
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        aluno = get_object_or_404(Aluno, pk=pk)
+        if certificados.remover(aluno, request.user):
+            messages.success(request, "Certificado removido.")
+        return redirect(aluno)
+
+
+class CertificadoBaixar(PermissionRequiredMixin, View):
+    """Só com login e a permissão de baixar. Cada download fica no histórico (quem e quando)."""
+    permission_required = "cadastros.baixar_certificado"
+
+    def get(self, request, pk):
+        certificado = get_object_or_404(CertificadoAluno.objects.select_related("aluno", "aluno__turma"), aluno_id=pk)
+        try:
+            resposta = FileResponse(certificado.arquivo.open("rb"), as_attachment=True,
+                                    filename=certificados.nome_do_download(certificado), content_type=certificado.content_type)
+        except FileNotFoundError:
+            raise Http404("O arquivo do certificado não foi encontrado. Anexe-o novamente.")
+        certificados.registrar(certificado.aluno, certificados.ACOES.BAIXADO, request.user)
+        resposta["Cache-Control"] = "private, no-store"
+        resposta["X-Content-Type-Options"] = "nosniff"
+        return resposta
 
 
 # ---------- Veículos ----------

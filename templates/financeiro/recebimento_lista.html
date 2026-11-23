@@ -34,7 +34,7 @@
         {% for r in object_list %}
         <tr{% if r.estornado %} class="estornado"{% endif %}>
           <td data-rotulo="Data">{{ r.data|date:"d/m/Y" }}</td>
-          <td data-rotulo="Cliente"><strong>{{ r.atendimento.cliente.nome }}</strong></td>
+          <td data-rotulo="Cliente"><strong>{{ r.atendimento.pessoa_nome }}</strong></td>
           <td data-rotulo="Serviço"><a href="{{ r.atendimento.get_absolute_url }}">#{{ r.atendimento.pk }} {{ r.atendimento.tipo_servico.nome }}</a></td>
           <td data-rotulo="Forma">{{ r.get_forma_display }}</td>
           <td class="numero" data-rotulo="Valor">{{ r.valor|moeda }}</td>

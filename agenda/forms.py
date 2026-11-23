@@ -91,7 +91,7 @@ class AgendamentoForm(AvisosMixin, forms.ModelForm):
     @staticmethod
     def _rotulo_atendimento(a):
         referente = a.veiculo.placa if a.veiculo else (a.aluno.nome if a.aluno else "")
-        return f"#{a.pk} · {a.cliente.nome} — {a.tipo_servico.nome}" + (f" ({referente})" if referente else "")
+        return f"#{a.pk} · {a.pessoa_nome} — {a.tipo_servico.nome}" + (f" ({referente})" if referente else "")
 
     def clean(self):
         dados = super().clean()

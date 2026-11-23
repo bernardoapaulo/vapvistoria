@@ -4,7 +4,7 @@
   <h1>Concluir agendamento</h1>
   <form method="post" class="cartao">
     {% csrf_token %}
-    <p>{{ object.atendimento.cliente.nome }} — {{ object.atendimento.tipo_servico.nome }}<br>
+    <p>{{ object.atendimento.pessoa_nome }} — {{ object.atendimento.tipo_servico.nome }}<br>
       {{ object.inicio|date:"d/m/Y H:i" }}–{{ object.fim|date:"H:i" }}</p>
 
     {% if pode_concluir_atendimento %}

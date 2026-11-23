@@ -1,8 +1,12 @@
 from django import forms
+from django.db.models import Q
 from django.urls import reverse
 from django.utils.html import format_html
 
-from .models import Aluno, Cliente, Veiculo
+from servicos.models import TipoServico
+
+from . import certificados
+from .models import Aluno, Cliente, Turma, Veiculo
 
 
 class _DataInput(forms.DateInput):
@@ -27,8 +31,8 @@ class AlunoForm(forms.ModelForm):
     class Meta:
         model = Aluno
         fields = (
-            ["nome", "cpf", "email", "data_nascimento", "sexo", "celular", "endereco", "cep",
-             "cliente", "observacoes", "data_cadastro"]
+            ["nome", "cpf", "email", "data_nascimento", "sexo", "celular", "endereco", "numero",
+             "bairro", "cidade", "cep", "turma", "observacoes", "data_cadastro"]
             + [campo for campo, _ in Aluno.DOCUMENTOS]
         )
         widgets = {
@@ -45,12 +49,20 @@ class AlunoForm(forms.ModelForm):
             "data_nascimento": {"required": "Informe a data de nascimento.", "invalid": "Data inválida."},
             "sexo": {"required": "Selecione feminino ou masculino."},
             "celular": {"required": "Informe o celular do aluno."},
-            "endereco": {"required": "Informe o endereço."},
+            "endereco": {"required": "Informe a rua/logradouro."},
             "cep": {"required": "Informe o CEP."},
+            "turma": {"required": "Selecione a turma do aluno."},
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # A turma provisória da migração só aparece para quem ainda está nela (a ideia é tirar os alunos de lá).
+        atual = self.instance.turma_id if self.instance.pk else None
+        self.fields["turma"].queryset = Turma.objects.filter(Q(provisoria=False) | Q(pk=atual)).order_by("-data_inicio", "nome")
+        self.fields["turma"].empty_label = "Selecione a turma"
+        # Autocompletar com os valores já usados (as listas são desenhadas no template, com os mesmos ids).
+        self.fields["cidade"].widget.attrs.update({"list": "lista-cidades", "autocomplete": "off"})
+        self.fields["bairro"].widget.attrs.update({"list": "lista-bairros", "autocomplete": "off"})
         self.fields["sexo"].choices = Aluno.Sexo.choices  # sem a opção vazia "---------"
         # Para cada documento: mostra link do arquivo atual e opção de removê-lo.
         ordem = []
@@ -85,6 +97,47 @@ class AlunoForm(forms.ModelForm):
                 if antigo and antigo.name != getattr(aluno, campo).name:
                     antigo.delete(save=False)
         return aluno
+
+
+class TurmaForm(forms.ModelForm):
+    class Meta:
+        model = Turma
+        fields = ["nome", "curso", "curso_outro", "data_inicio", "data_termino", "datas_aproximadas", "dias_horario",
+                  "carga_horaria", "instrutor", "local", "vagas", "status", "observacoes"]
+        widgets = {"data_inicio": _DataInput(), "data_termino": _DataInput(), "observacoes": forms.Textarea(attrs={"rows": 3})}
+        error_messages = {
+            "nome": {"required": "Informe o nome ou código da turma."},
+            "data_inicio": {"required": "Informe a data de início.", "invalid": "Data inválida."},
+            "data_termino": {"invalid": "Data inválida."},
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["curso"].queryset = TipoServico.objects.filter(categoria="capacitacao").order_by("nome")
+        self.fields["curso"].empty_label = "Selecione o curso"
+        self.fields["carga_horaria"].widget.attrs["min"] = 1
+        self.fields["vagas"].widget.attrs["min"] = 1
+
+    def clean_nome(self):
+        return " ".join(self.cleaned_data["nome"].split())
+
+    def clean(self):
+        dados = super().clean()
+        if not dados.get("curso") and not (dados.get("curso_outro") or "").strip():
+            self.add_error("curso", "Informe o curso: escolha um tipo de serviço de capacitação ou descreva-o no campo ao lado.")
+        return dados
+
+
+class CertificadoForm(forms.Form):
+    arquivo = forms.FileField(
+        label="Arquivo do certificado", error_messages={"required": "Escolha o arquivo do certificado."},
+        help_text="PDF, JPEG ou PNG, até 10 MB.",
+    )
+
+    def clean_arquivo(self):
+        arquivo = self.cleaned_data["arquivo"]
+        self.dados = certificados.processar(arquivo)
+        return arquivo
 
 
 class VeiculoForm(forms.ModelForm):

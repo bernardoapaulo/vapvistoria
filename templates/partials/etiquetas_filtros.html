@@ -1,0 +1,13 @@
+{# Chips dos filtros ativos, com "x" para tirar cada um, e a contagem de resultados. Uso: include com etiquetas, termo, total e limpar #}
+<div class="resultado-filtros" aria-live="polite">
+  {% if etiquetas or termo %}
+  <ul class="chips-filtro" aria-label="Filtros ativos">
+    {% if termo %}<li><span>Busca: <strong>{{ termo }}</strong></span></li>{% endif %}
+    {% for e in etiquetas %}
+      <li><span>{{ e.rotulo }}: <strong>{{ e.valor }}</strong></span>
+        <a href="{{ e.remover }}" class="chip-remover" aria-label="Tirar o filtro {{ e.rotulo }}">&times;</a></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <p class="resultado-filtros__total">{{ total }} resultado{{ total|pluralize }}{% if etiquetas or termo %} · <a href="{{ limpar }}">Limpar filtros</a>{% endif %}</p>
+</div>

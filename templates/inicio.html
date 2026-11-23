@@ -57,7 +57,7 @@
       {% for g in agenda_hoje %}
       <li>
         <span class="lista-hoje__hora">{{ g.inicio|date:"H:i" }}–{{ g.fim|date:"H:i" }}</span>
-        <a href="{{ g.get_absolute_url }}"><strong>{{ g.atendimento.cliente.nome }}</strong> — {{ g.atendimento.tipo_servico.nome }}</a>
+        <a href="{{ g.get_absolute_url }}"><strong>{{ g.atendimento.pessoa_nome }}</strong> — {{ g.atendimento.tipo_servico.nome }}</a>
         {% include "partials/etiqueta_agendamento.html" %}
       </li>
       {% endfor %}
@@ -80,7 +80,7 @@
           {% for a in recentes %}
           <tr>
             <td data-rotulo="Data">{{ a.data_atendimento|date:"d/m/Y" }}</td>
-            <td data-rotulo="Cliente"><strong>{{ a.cliente.nome }}</strong></td>
+            <td data-rotulo="Cliente"><strong>{{ a.pessoa_nome }}</strong></td>
             <td data-rotulo="Serviço">{{ a.tipo_servico.nome }}</td>
             <td data-rotulo="Status">{% include "partials/etiquetas_atendimento.html" %}</td>
             <td><a class="btn btn--secundario btn--pequeno" href="{{ a.get_absolute_url }}">Ver</a></td>

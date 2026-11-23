@@ -90,10 +90,13 @@ class AtendimentoForm(forms.ModelForm):
         veiculos = Veiculo.objects.select_related("proprietario")
         self._com_dados("veiculo", veiculos, {v.pk: {"cliente": v.proprietario_id} for v in veiculos})
         alunos = Aluno.objects.all()
-        self._com_dados("aluno", alunos, {a.pk: {"cliente": a.cliente_id or ""} for a in alunos})
+        self.fields["aluno"].queryset = alunos.select_related("turma")
+        self.fields["aluno"].label_from_instance = lambda a: f"{a.nome} ({a.turma.nome})"
         self.fields["veiculo"].empty_label = "Selecione o veículo"
         self.fields["aluno"].empty_label = "Selecione o aluno"
-        self.fields["aluno"].help_text = "Se o aluno tiver um cliente vinculado, ele é sugerido automaticamente."
+        self.fields["aluno"].help_text = "Na capacitação, o aluno é a pessoa atendida."
+        self.fields["cliente"].required = False       # obrigatório fora de capacitação: a regra está em Atendimento.clean()
+        self.fields["cliente"].help_text = "Obrigatório, exceto em capacitação (o cliente é opcional: quem faz o curso é o aluno)."
 
         # Funcionário não vê (nem altera) valor cobrado e desconto.
         self.fields["valor_cobrado"].required = False
