@@ -153,6 +153,36 @@ Sub-abas **Alunos** e **Turmas** (mesmo componente `.abas` do Financeiro). O ace
 - **Preparado para a importação dos alunos antigos** (a importação ainda não existe): `origem` (manual ou importado) e `importado_em` no aluno e na turma, campos de contato/endereço opcionais no banco e turmas com datas aproximadas. Para evitar duplicados na importação: CPF (já único) e, sem CPF, nome normalizado + celular (ou e-mail), com tela de conferência.
 - **Dados fictícios:** `python manage.py popular_dados` cria 4 turmas (2 concluídas, 1 em andamento, 1 planejada), cerca de 14 alunos com endereços inventados e certificados de exemplo (PDF gerado por código).
 
+## Importação dos alunos antigos (comandos locais)
+
+Duas etapas, ambas **locais** (sem OCR, IA nem serviços externos; dados reais nunca vão para o git: `Arquivos-Alunos/`, `importacao_local/` e `backups/` estão no `.gitignore`).
+
+1. `python manage.py extrair_alunos_antigos "<pasta de origem>"` lê a pasta (só leitura) e gera `importacao_local/revisao_turmas.csv`, `revisao_alunos.csv` e um relatório só com contagens. Fontes: certificados `.pptx`/PDF com texto (período, carga horária, CPF) e certidões negativas em PDF com texto (nascimento, contato, endereço). O que não estiver claro fica em branco e marcado. Corrija as planilhas no Excel; a coluna `importar` aceita "não" para deixar uma linha de fora.
+2. `python manage.py importar_alunos_antigos` é uma **simulação** (padrão). Com `--gravar` grava de verdade (antes copia o banco SQLite para `backups/`). Lê só as planilhas. É idempotente (aluno = CPF; sem CPF = nome + turma), grava uma transação por turma e marca `origem = importado` com a data. Duas turmas por pasta quando há Formação e Reciclagem (só as que existem). Pessoa repetida (mesmo CPF) entra uma vez, na turma mais recente, com as anteriores na observação. Turma sem data de início não é importada (pendência). Certificados e documentos **não** são importados nesta etapa.
+   - **Desfazer:** restaure a cópia de `backups/` feita antes de gravar.
+   - **Produção:** o comando recusa bancos que não sejam o SQLite local; só use `--banco-nao-local` num passo separado e aprovado, com backup do Neon.
+
+## Armazenamento de arquivos no Cloudflare R2
+
+Todos os arquivos enviados (fotos do Vip, anexos de Regravações, certificados e documentos dos alunos, comprovantes) usam a mesma configuração (`vip_preparacao/armazenamento.py`): pastas locais por padrão, ou um bucket **privado** no R2 com `FOTOS_STORAGE=s3`. Os arquivos continuam saindo só pelas telas com login (não há link público).
+
+1. Crie a conta na Cloudflare e ative o **R2** (pede um cartão; há uma cota gratuita mensal, confira o preço atual).
+2. Em **R2 > Create bucket**, crie o bucket (ex.: `vap-arquivos`). **Não** ative acesso público nem domínio público.
+3. Em **R2 > Manage API tokens**, crie um token com permissão **Object Read & Write** limitado a esse bucket. Guarde o *Access Key ID*, o *Secret Access Key* e o endereço `https://<ID_DA_CONTA>.r2.cloudflarestorage.com`.
+4. Teste no seu computador: preencha no `.env` (que **não** vai para o git) as variáveis abaixo e rode `python manage.py testar_armazenamento`.
+   ```
+   FOTOS_STORAGE=s3
+   FOTOS_S3_BUCKET=vap-arquivos
+   FOTOS_S3_ENDPOINT=https://<ID_DA_CONTA>.r2.cloudflarestorage.com
+   FOTOS_S3_ACCESS_KEY=...
+   FOTOS_S3_SECRET_KEY=...
+   FOTOS_S3_REGION=auto
+   ```
+   Depois do teste, volte `FOTOS_STORAGE=local` no `.env` para o desenvolvimento não gravar no bucket de produção.
+5. Na hospedagem (Vercel: *Settings > Environment Variables*), cadastre as mesmas variáveis e faça *Redeploy*. O build testa o bucket e falha se as chaves estiverem erradas (o site anterior continua no ar).
+
+Observações: arquivos já enviados ao site antes disso (no disco temporário da Vercel) não são recuperáveis; na Vercel cada envio continua limitado a cerca de 4,5 MB; as chaves nunca vão para o código, o git ou mensagens.
+
 ## Acesso por módulo (Funcionário restrito)
 
 O Funcionário **só enxerga Clientes, Serviços e Vip/Preparação**. Os outros módulos (Início, Alunos, Veículos, Atendimentos, Agenda, Dashboard, Financeiro e o admin do Django) ficam **ocultos, não apagados**: o código, os dados e as permissões do banco continuam como estão.

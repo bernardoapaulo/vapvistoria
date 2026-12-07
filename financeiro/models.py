@@ -15,7 +15,6 @@ import uuid
 from decimal import Decimal
 
 from django.conf import settings
-from django.core.files.storage import FileSystemStorage
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Q
@@ -24,6 +23,7 @@ from django.utils import timezone
 
 from atendimentos.models import Atendimento
 from servicos.models import TipoServico
+from vip_preparacao.armazenamento import armazenamento_fotos
 
 from .dinheiro import ZERO
 
@@ -39,8 +39,8 @@ class FormaPagamento(models.TextChoices):
 
 
 def armazenamento_privado():
-    """Pasta FORA de static/media: o arquivo só sai pela view protegida (despesa_comprovante)."""
-    return FileSystemStorage(location=settings.ARQUIVOS_PRIVADOS_ROOT)
+    """Local: pasta FORA de static/media; nuvem (FOTOS_STORAGE=s3): bucket privado. Só sai pela view protegida."""
+    return armazenamento_fotos()
 
 
 def caminho_comprovante(instancia, nome_original):

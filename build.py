@@ -17,6 +17,8 @@ from django.core.management import call_command
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 django.setup()
 
+if os.environ.get("FOTOS_STORAGE", "").lower() == "s3":
+    call_command("testar_armazenamento")   # chaves erradas param o build aqui (o site anterior continua no ar)
 call_command("migrate", interactive=False)
 if os.environ.get("LIMPAR_DADOS_TESTE") == "SIM":
     call_command("limpar_dados_teste", confirmar=True, somente_se_ficticio=True)

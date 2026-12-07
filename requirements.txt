@@ -6,3 +6,5 @@ Pillow==13.0.0
 pillow-heif==1.8.1
 reportlab==5.1.0
 pypdf==7.1.1
+django-storages[s3]==1.14.6
+boto3==1.44.19

@@ -9,7 +9,7 @@ from django.dispatch import receiver
 from django.urls import reverse
 from django.utils import timezone
 
-from vip_preparacao.armazenamento import armazenamento_fotos
+from vip_preparacao.armazenamento import armazenamento_documentos, armazenamento_fotos
 
 from . import textos
 from .validators import (
@@ -175,23 +175,23 @@ class Aluno(models.Model):
 
     # Documentos (PDF, JPG ou PNG, até 5 MB). Opcionais: podem ser anexados depois.
     foto = models.FileField(
-        "foto do aluno", upload_to=CaminhoUpload("fotos"), blank=True, validators=[validar_foto],
+        "foto do aluno", upload_to=CaminhoUpload("fotos"), storage=armazenamento_documentos, blank=True, validators=[validar_foto],
         help_text="JPG ou PNG, até 5 MB.",
     )
     antecedentes_criminais = models.FileField(
-        "antecedentes criminais", upload_to=CaminhoUpload("antecedentes"), blank=True,
+        "antecedentes criminais", upload_to=CaminhoUpload("antecedentes"), storage=armazenamento_documentos, blank=True,
         validators=[validar_documento], help_text="PDF, JPG ou PNG, até 5 MB.",
     )
     certidao_negativa = models.FileField(
-        "certidão negativa", upload_to=CaminhoUpload("certidoes"), blank=True,
+        "certidão negativa", upload_to=CaminhoUpload("certidoes"), storage=armazenamento_documentos, blank=True,
         validators=[validar_documento], help_text="PDF, JPG ou PNG, até 5 MB.",
     )
     conclusao_ensino_medio = models.FileField(
-        "conclusão do ensino médio", upload_to=CaminhoUpload("ensino_medio"), blank=True,
+        "conclusão do ensino médio", upload_to=CaminhoUpload("ensino_medio"), storage=armazenamento_documentos, blank=True,
         validators=[validar_documento], help_text="PDF, JPG ou PNG, até 5 MB.",
     )
     documento_identificacao = models.FileField(
-        "CPF, RG ou CNH", upload_to=CaminhoUpload("identificacao"), blank=True,
+        "CPF, RG ou CNH", upload_to=CaminhoUpload("identificacao"), storage=armazenamento_documentos, blank=True,
         validators=[validar_documento], help_text="PDF, JPG ou PNG, até 5 MB.",
     )
 

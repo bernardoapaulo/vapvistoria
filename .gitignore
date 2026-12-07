@@ -19,12 +19,11 @@ static/vendor/**/*.map
 /*.jpeg
 /*.png
 
-{
-  "permissions": {
-    "allow": [
-      "Bash(git add:*)",
-      "Bash(git commit:*)",
-      "Bash(git push:*)"
-    ]
-  }
-}
+
+# Importação dos alunos antigos: dados reais NUNCA vão para o git
+Arquivos-Alunos/
+importacao_local/
+backups/
+*.bak
+db_backup*
+db.sqlite3.*

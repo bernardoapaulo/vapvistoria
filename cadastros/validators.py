@@ -85,6 +85,8 @@ class ValidadorArquivo:
         if ext not in self.extensoes:
             nomes = ", ".join(e.upper() for e in self.extensoes)
             raise ValidationError(f"Formato não permitido. Envie um arquivo {nomes}.")
+        if getattr(arquivo, "_committed", False):
+            return          # já gravado (foi conferido no envio): não consulta o armazenamento de novo
         if arquivo.size > TAMANHO_MAXIMO_ARQUIVO:
             raise ValidationError("Arquivo muito grande. O tamanho máximo é 5 MB.")
 
