@@ -1,0 +1,31 @@
+# Blueprint do Render: New > Blueprint > escolha este repositório.
+# Valores "sync: false" são pedidos na tela do Render e NUNCA ficam no git.
+services:
+  - type: web
+    name: vapvistoria
+    runtime: python
+    plan: starter          # pago; o "free" desliga o site quando fica parado
+    region: virginia       # mais perto do Brasil e do bucket (leste da América do Norte)
+    branch: main
+    buildCommand: bash build_render.sh
+    startCommand: gunicorn config.wsgi:application --workers 2 --timeout 120
+    healthCheckPath: /entrar/
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: FOTOS_STORAGE
+        value: s3
+      - key: FOTOS_S3_REGION
+        value: auto
+      - key: DATABASE_URL
+        sync: false
+      - key: FOTOS_S3_BUCKET
+        sync: false
+      - key: FOTOS_S3_ENDPOINT
+        sync: false
+      - key: FOTOS_S3_ACCESS_KEY
+        sync: false
+      - key: FOTOS_S3_SECRET_KEY
+        sync: false

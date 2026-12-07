@@ -183,6 +183,19 @@ Todos os arquivos enviados (fotos do Vip, anexos de Regravações, certificados 
 
 Observações: arquivos já enviados ao site antes disso (no disco temporário da Vercel) não são recuperáveis; na Vercel cada envio continua limitado a cerca de 4,5 MB; as chaves nunca vão para o código, o git ou mensagens.
 
+## Publicar no Render
+
+O `render.yaml` descreve o serviço; o banco continua sendo o **mesmo Neon** (nada é migrado) e os arquivos vão para o **R2**.
+
+1. Faça um backup do banco no Neon.
+2. Crie a conta no [Render](https://render.com), conecte o GitHub e use **New > Blueprint**, escolhendo este repositório.
+3. Preencha o que a tela pedir: `DATABASE_URL` (a mesma da Vercel; no Neon: *Connect*), `FOTOS_S3_BUCKET`, `FOTOS_S3_ENDPOINT`, `FOTOS_S3_ACCESS_KEY` e `FOTOS_S3_SECRET_KEY` (as do seu `.env`). A `SECRET_KEY` é gerada pelo Render (todos precisarão entrar de novo).
+4. O build instala tudo, junta os arquivos estáticos, **testa o R2** e aplica as migrações. Se algo falhar, o log diz o quê.
+5. Abra o endereço `https://<nome>.onrender.com`, entre, e envie uma foto fictícia para conferir. Usuários e dados são os mesmos do banco.
+6. Só depois de conferir, desligue o projeto na Vercel (para não ficar com dois sites gravando no mesmo banco).
+
+Domínio próprio: acrescente-o em `ALLOWED_HOSTS` e em `CSRF_TRUSTED_ORIGINS` (https://seudominio.com.br). O plano e o preço mudam com o tempo: confira no site do Render. O sistema **não sobe** no Render sem `FOTOS_STORAGE=s3` e `DATABASE_URL`, de propósito, para não perder dados.
+
 ## Acesso por módulo (Funcionário restrito)
 
 O Funcionário **só enxerga Clientes, Serviços e Vip/Preparação**. Os outros módulos (Início, Alunos, Veículos, Atendimentos, Agenda, Dashboard, Financeiro e o admin do Django) ficam **ocultos, não apagados**: o código, os dados e as permissões do banco continuam como estão.

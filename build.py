@@ -1,5 +1,5 @@
 """
-Build na Vercel: aplica as migrações e, se pedido, carrega os dados fictícios ou limpa os dados de teste.
+Build na Vercel e no Render (build_render.sh): aplica as migrações e, se pedido, carrega os dados fictícios ou limpa os dados de teste.
 
 Para carregar os dados fictícios no site publicado, defina na Vercel (Settings > Environment Variables):
   CARREGAR_DADOS_FICTICIOS=1, SENHA_ADMIN_TESTE e SENHA_FUNCIONARIO_TESTE (senhas suas, não as do README)

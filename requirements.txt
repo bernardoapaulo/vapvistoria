@@ -8,3 +8,5 @@ reportlab==5.1.0
 pypdf==7.1.1
 django-storages[s3]==1.14.6
 boto3==1.44.19
+gunicorn==27.0.1
+whitenoise==6.12.0

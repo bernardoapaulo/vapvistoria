@@ -17,6 +17,9 @@ load_dotenv(BASE_DIR / ".env")
 # A Vercel define VERCEL=1 no build e na execução. Lá o disco é somente leitura e não guarda nada
 # entre execuções, então o banco precisa ser externo (Postgres) e os envios de arquivo são temporários.
 NA_VERCEL = bool(os.environ.get("VERCEL"))
+# O Render define RENDER=true. É um servidor comum, mas o disco também é temporário (sem disco pago):
+# o banco é externo (Neon) e os arquivos enviados precisam ir para o R2 (FOTOS_STORAGE=s3).
+NA_RENDER = bool(os.environ.get("RENDER"))
 
 SECRET_KEY = os.environ.get("SECRET_KEY", "")
 DEBUG = os.environ.get("DEBUG", "False").lower() in ("1", "true", "sim")
@@ -26,6 +29,14 @@ CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.environ.get("CSRF_TRUSTED_ORIGINS"
 if NA_VERCEL:
     ALLOWED_HOSTS.append(".vercel.app")
     CSRF_TRUSTED_ORIGINS.append("https://*.vercel.app")
+if NA_RENDER:
+    endereco = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "")      # ex.: vapvistoria.onrender.com
+    if endereco:
+        ALLOWED_HOSTS.append(endereco)
+        CSRF_TRUSTED_ORIGINS.append(f"https://{endereco}")
+    if os.environ.get("FOTOS_STORAGE", "").strip().lower() != "s3":
+        raise RuntimeError("No Render o disco é temporário: defina FOTOS_STORAGE=s3 (Cloudflare R2), senão os arquivos "
+                           "enviados se perdem a cada publicação. Veja o README, seção Render.")
 
 if not SECRET_KEY:
     if DEBUG:
@@ -35,8 +46,8 @@ if not SECRET_KEY:
         # Diagnóstico: só os NOMES das variáveis (nunca os valores), para ver se a SECRET_KEY chegou ao build.
         parecidas = sorted(k for k in os.environ if any(t in k.upper() for t in ("SECRET", "DATABASE", "POSTGRES", "DEBUG")))
         raise RuntimeError(
-            "Defina SECRET_KEY: no arquivo .env (veja .env.example) ou, na Vercel, em Settings > Environment Variables "
-            f"(marque Production e Preview e faça Redeploy). Variáveis parecidas vistas agora: {parecidas or 'nenhuma'}."
+            "Defina SECRET_KEY: no arquivo .env (veja .env.example) ou nas variáveis de ambiente da hospedagem "
+            f"e publique de novo. Variáveis parecidas vistas agora: {parecidas or 'nenhuma'}."
         )
 
 INSTALLED_APPS = [
@@ -69,6 +80,10 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
+if NA_RENDER:
+    # No Render não há CDN na frente: o WhiteNoise entrega o CSS, o JS e as imagens do sistema.
+    MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
+
 ROOT_URLCONF = "config.urls"
 
 TEMPLATES = [
@@ -94,10 +109,13 @@ WSGI_APPLICATION = "config.wsgi.application"
 URL_DO_BANCO = os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL") or ""
 if NA_VERCEL and not URL_DO_BANCO:
     raise RuntimeError("Na Vercel o SQLite não funciona (disco somente leitura). Crie um banco Postgres em Storage e conecte ao projeto (variável DATABASE_URL).")
+if NA_RENDER and not URL_DO_BANCO:
+    raise RuntimeError("No Render defina DATABASE_URL (o mesmo banco Postgres do Neon); o SQLite se perderia a cada publicação.")
 DATABASES = {
     "default": dj_database_url.parse(
         URL_DO_BANCO or f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
         conn_max_age=0 if NA_VERCEL else 600,   # função sem servidor: não deixar conexões abertas
+        conn_health_checks=True,                # o Neon encerra conexões paradas: confere antes de reutilizar
     )
 }
 
@@ -116,6 +134,11 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
+if NA_RENDER:
+    STORAGES = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+    }
 
 # Documentos enviados (fotos, certidões...). NÃO são servidos publicamente:
 # o acesso é feito pela view protegida "aluno_documento".
@@ -139,8 +162,8 @@ LOGOUT_REDIRECT_URL = "login"
 # Itens por página nas listagens
 ITENS_POR_PAGINA = 15
 
-# Segurança em produção (só na Vercel, que sempre serve por HTTPS)
-if NA_VERCEL and not DEBUG:
+# Segurança em produção (Vercel e Render servem sempre por HTTPS)
+if (NA_VERCEL or NA_RENDER) and not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True

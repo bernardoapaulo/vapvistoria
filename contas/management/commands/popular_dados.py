@@ -125,8 +125,8 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         # Em site público (Vercel) as senhas do README não podem ser usadas: exige senhas próprias.
-        if os.environ.get("VERCEL") and not (os.environ.get("SENHA_ADMIN_TESTE") and os.environ.get("SENHA_FUNCIONARIO_TESTE")):
-            raise CommandError("Na Vercel, defina SENHA_ADMIN_TESTE e SENHA_FUNCIONARIO_TESTE (senhas suas) antes de carregar os dados.")
+        if (os.environ.get("VERCEL") or os.environ.get("RENDER")) and not (os.environ.get("SENHA_ADMIN_TESTE") and os.environ.get("SENHA_FUNCIONARIO_TESTE")):
+            raise CommandError("Em site publicado, defina SENHA_ADMIN_TESTE e SENHA_FUNCIONARIO_TESTE (senhas suas) antes de carregar os dados.")
         criar_grupos()
         Usuario = get_user_model()
         from django.contrib.auth.models import Group
