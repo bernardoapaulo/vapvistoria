@@ -4,7 +4,7 @@
     <h2 id="dialogo-concluir-reg-titulo">Concluir e receber</h2>
     <button type="button" class="btn btn--fantasma btn--pequeno" data-fechar-dialogo aria-label="Fechar">{% include "partials/icone.html" with nome="x" %}</button>
   </div>
-  <p class="campo__ajuda">Veículo <strong data-reg-placa></strong>. Concluída (com data do serviço e técnico) <em>e</em> recebida, a regravação é lançada no Financeiro automaticamente.</p>
+  <p class="campo__ajuda">Veículo <strong data-reg-placa></strong>. Com data do serviço e técnico, a regravação é lançada no Financeiro: <em>recebida</em> vira entrada de caixa; <em>pendente</em> vira conta a receber.</p>
   <form method="post" action="" data-reg-form>
     {% csrf_token %}
     <input type="hidden" name="voltar" value="">

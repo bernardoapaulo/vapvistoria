@@ -1,6 +1,8 @@
 from django.contrib import admin
 from django.urls import include, path
 
+from servicos_rapidos.urls import rotas
+
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("", include("contas.urls")),
@@ -14,4 +16,6 @@ urlpatterns = [
     path("financeiro/", include("financeiro.urls")),
     path("vip/", include("vip_preparacao.urls")),
     path("regravacoes/", include("regravacoes.urls")),
+    path("consultas/", include(rotas("consultas"))),
+    path("vistoria-cautelar/", include(rotas("vistoria_cautelar"))),
 ]

@@ -97,6 +97,10 @@ class Atendimento(models.Model):
         "valor pago (R$)", max_digits=10, decimal_places=2, default=ZERO, editable=False,
         help_text="Soma dos recebimentos não estornados.",
     )
+    previsao_pagamento = models.DateField(
+        "previsão de pagamento", null=True, blank=True,
+        help_text="Opcional. Para quem paga depois (por exemplo, no fim do mês).",
+    )
     revisar_pagamento = models.BooleanField(
         "pagamento a revisar", default=False,
         help_text="Marcado pela migração quando o pagamento antigo não tinha dados suficientes.",

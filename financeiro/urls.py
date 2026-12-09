@@ -5,6 +5,7 @@ from . import views as v
 urlpatterns = [
     path("", v.FinanceiroDashboard.as_view(), name="financeiro"),
     path("receber/", v.ContasReceber.as_view(), name="contas_receber"),
+    path("devedores/", v.Devedores.as_view(), name="devedores"),
     path("pagar/", v.ContasPagar.as_view(), name="contas_pagar"),
     path("fluxo/", v.FluxoCaixa.as_view(), name="fluxo_caixa"),
 
@@ -26,6 +27,7 @@ urlpatterns = [
 
     path("categorias/", v.CategoriaLista.as_view(), name="categoria_despesa_lista"),
     path("categorias/nova/", v.CategoriaCriar.as_view(), name="categoria_despesa_novo"),
+    path("categorias/nova-rapida/", v.CategoriaCriarRapida.as_view(), name="categoria_despesa_rapida"),
     path("categorias/<int:pk>/editar/", v.CategoriaEditar.as_view(), name="categoria_despesa_editar"),
     path("categorias/<int:pk>/excluir/", v.CategoriaExcluir.as_view(), name="categoria_despesa_excluir"),
 

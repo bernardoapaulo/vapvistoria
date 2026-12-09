@@ -14,9 +14,15 @@
       <input id="concluir-valor" type="number" name="valor" step="0.01" min="0" inputmode="decimal" {% if not pode_alterar_valor %}readonly aria-describedby="concluir-valor-ajuda"{% endif %}>
       {% if not pode_alterar_valor %}<div class="campo__ajuda" id="concluir-valor-ajuda">Só o Administrador altera o valor total.</div>{% endif %}
     </div>
+    <fieldset class="campo">
+      <legend>Pagamento</legend>
+      <label><input type="radio" name="pagamento" value="recebido" checked data-pagamento-opcao> Recebido agora</label>
+      <label><input type="radio" name="pagamento" value="a_receber" data-pagamento-opcao> A Receber (o cliente paga depois)</label>
+    </fieldset>
+    <div data-pagamento-recebido>
     <div class="campo">
       <label for="concluir-forma">Forma de pagamento</label>
-      <select id="concluir-forma" name="forma" required>
+      <select id="concluir-forma" name="forma">
         <option value="">Selecione...</option>
         {% for valor, rotulo in formas %}<option value="{{ valor }}">{{ rotulo }}</option>{% endfor %}
       </select>
@@ -24,6 +30,7 @@
     <div class="campo">
       <label for="concluir-data">Data do recebimento</label>
       <input id="concluir-data" type="date" name="data" value="{{ hoje|date:'Y-m-d' }}" max="{{ hoje|date:'Y-m-d' }}">
+    </div>
     </div>
     <div class="acoes">
       <button type="submit" class="btn">Concluir e lançar</button>

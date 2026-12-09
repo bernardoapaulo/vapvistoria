@@ -170,7 +170,8 @@ class _Formulario:
         self.object = r
         messages.success(self.request, self.mensagem_sucesso)
         if r.lancado_em and (timezone.now() - r.lancado_em).total_seconds() < 5:
-            messages.success(self.request, "Concluída e recebida: lançada no Financeiro.")
+            messages.success(self.request, "Concluída e recebida: lançada no Financeiro." if r.quitada
+                             else "Concluída: lançada no Financeiro como conta a receber.")
         return redirect(r.get_absolute_url())
 
     def form_invalid(self, form):
@@ -237,7 +238,7 @@ class RegravacaoDetalhe(PermissionRequiredMixin, DetailView):
             pendencias_recibo=emissao.exigencias(r, DocumentoEmitido.Tipo.RECIBO, cfg),
             pode_editar=u.has_perm(f"{APP}.change_registroregravacao") and (
                 not r.lancado or u.has_perm(f"{APP}.editar_lancada_regravacao")),
-            pode_concluir=u.has_perm(f"{APP}.concluir_regravacao") and not r.cancelada and not r.lancado,
+            pode_concluir=u.has_perm(f"{APP}.concluir_regravacao") and not r.cancelada and not r.quitada,
             pode_reabrir=u.has_perm(f"{APP}.reabrir_regravacao") and r.lancado,
             pode_excluir=u.has_perm(f"{APP}.delete_registroregravacao") and not r.lancado,
             pode_cancelar=u.has_perm(f"{APP}.change_registroregravacao") and not r.cancelada and not r.lancado,
@@ -270,7 +271,8 @@ class RegravacaoConcluir(PermissionRequiredMixin, View):
             messages.error(request, _erro(e))
         else:
             r.refresh_from_db()
-            messages.success(request, "Lançada no Financeiro: concluída e recebida." if r.lancado
+            messages.success(request, "Lançada no Financeiro: concluída e recebida." if r.quitada
+                             else "Concluída: lançada no Financeiro como conta a receber." if r.lancado
                              else "Andamento salvo.")
         return redirect(r.get_absolute_url())
 
@@ -407,7 +409,7 @@ class RegravacaoVeiculoPorPlaca(PermissionRequiredMixin, View):
             return JsonResponse({"encontrado": False})
         chave = {c.label.lower(): c.value for c in Cor}.get((v.cor or "").strip().lower())
         return JsonResponse({
-            "encontrado": True, "marca": v.marca, "modelo": v.modelo, "ano_modelo": f"{v.ano}/{v.ano}", "chassi": v.chassi,
+            "encontrado": True, "marca": v.marca, "modelo": v.modelo, "ano_modelo": f"{v.ano}/{v.ano}" if v.ano else "", "chassi": v.chassi,
             "cor": chave or Cor.OUTRA, "cor_outra": "" if chave else v.cor,
         })
 
@@ -425,7 +427,7 @@ class ParceiroLista(PermissionRequiredMixin, ListView):
         self.termo = self.request.GET.get("q", "").strip()
         if self.termo:
             qs = qs.filter(Q(nome__icontains=self.termo) | Q(empresa_profissao__icontains=self.termo)
-                           | Q(telefone__icontains=self.termo))
+                           | Q(telefone__icontains=self.termo) | Q(cidade__icontains=self.termo))
         situacao = self.request.GET.get("situacao", "ativos")
         if situacao == "ativos":
             qs = qs.filter(ativo=True)
@@ -491,6 +493,10 @@ class _FormParceiro:
         messages.success(self.request, self.mensagem)
         return resposta
 
+    def form_invalid(self, form):
+        messages.error(self.request, "Não foi possível salvar. Corrija os campos destacados.")
+        return super().form_invalid(form)
+
 
 class ParceiroCriar(_FormParceiro, PermissionRequiredMixin, CreateView):
     permission_required = f"{APP}.add_parceiro"
@@ -548,6 +554,10 @@ class _FormTecnico:
         resposta = super().form_valid(form)
         messages.success(self.request, "Técnico salvo com sucesso.")
         return resposta
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Não foi possível salvar. Corrija os campos destacados.")
+        return super().form_invalid(form)
 
 
 class TecnicoCriar(_FormTecnico, PermissionRequiredMixin, CreateView):

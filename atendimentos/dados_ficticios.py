@@ -128,7 +128,7 @@ def gerar_atendimentos(usuarios, quantidade=320, refazer=False):
     formas = [f for f, _ in FormaPagamento.choices]
     # Do 6º cliente em diante, cada um "chega" mais tarde (há quantos dias fez o 1º serviço):
     # assim existem clientes NOVOS em vários períodos do dashboard.
-    cliente_desde = {c.pk: 330 - (i - 5) * 45 for i, c in enumerate(sorted(clientes, key=lambda c: c.pk)) if i >= 5}
+    cliente_desde = {c.pk: max(330 - (i - 5) * 45, 15) for i, c in enumerate(sorted(clientes, key=lambda c: c.pk)) if i >= 5}
     if not (servicos and veiculos and alunos and clientes):
         return 0
 

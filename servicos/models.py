@@ -9,6 +9,7 @@ from django.urls import reverse
 class TipoServico(models.Model):
     class Categoria(models.TextChoices):
         VISTORIA = "vistoria_cautelar", "Vistoria cautelar"
+        CONSULTA = "consulta", "Consulta veicular"
         REGRAVACAO = "regravacao", "Regravação"
         CAPACITACAO = "capacitacao", "Capacitação"
         LIMPEZA = "limpeza", "Limpeza"

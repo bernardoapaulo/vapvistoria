@@ -349,12 +349,14 @@ class VipConcluir(PermissionRequiredMixin, View):
         c = form.cleaned_data
         try:
             regras.concluir(r, c["valor"] if form.pode_alterar_valor else None, c["forma"], c["data"],
-                            request.user, form.pode_alterar_valor)
+                            request.user, form.pode_alterar_valor, a_receber=c["pagamento"] == "a_receber")
         except ValidationError as e:
             messages.error(request, _mensagem_de_erro(e))
         else:
             # quem não enxerga o Financeiro não recebe aviso que aponte para ele
-            if pode_acessar(request.user, "financeiro"):
+            if c["pagamento"] == "a_receber":
+                messages.success(request, "Registro concluído como conta a receber: o cliente aparece entre os devedores até pagar.")
+            elif pode_acessar(request.user, "financeiro"):
                 messages.success(request, "Registro concluído e recebimentos lançados no Financeiro.")
             else:
                 messages.success(request, "Registro concluído.")

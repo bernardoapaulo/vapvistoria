@@ -63,6 +63,7 @@
       <div><dt>Situação</dt><dd>{% include "partials/etiqueta_pagamento.html" with a=object %}</dd></div>
       <div><dt>Recebido</dt><dd>{{ object.valor_pago|moeda }}</dd></div>
       <div><dt>Em aberto</dt><dd>{{ object.valor_em_aberto|moeda }}</dd></div>
+      {% if object.valor_em_aberto > 0 %}<div><dt>Previsão de pagamento</dt><dd>{{ object.previsao_pagamento|date:"d/m/Y"|default:"—" }}</dd></div>{% endif %}
     </dl>
     <h3>Recebimentos</h3>
     {% if recebimentos %}

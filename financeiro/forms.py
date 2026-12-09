@@ -201,13 +201,37 @@ class PagarDespesaForm(forms.Form):
         return self.cleaned_data.get("data") or timezone.localdate()
 
 
-class CategoriaDespesaForm(forms.ModelForm):
+class _NomeDeCategoria:
+    """Nome sem espaços repetidos e ÚNICO sem diferenciar maiúsculas e minúsculas ("Aluguel" = "aluguel")."""
+
+    def clean_nome(self):
+        nome = " ".join((self.cleaned_data.get("nome") or "").split())
+        if not nome:
+            raise ValidationError("Informe o nome da categoria.")
+        repetidas = CategoriaDespesa.objects.filter(nome__iexact=nome)
+        if self.instance.pk:
+            repetidas = repetidas.exclude(pk=self.instance.pk)
+        if repetidas.exists():
+            raise ValidationError("Já existe uma categoria com este nome.")
+        return nome
+
+
+class CategoriaDespesaForm(_NomeDeCategoria, forms.ModelForm):
     class Meta:
         model = CategoriaDespesa
         fields = ["nome", "ativa"]
         error_messages = {
             "nome": {"required": "Informe o nome da categoria.", "unique": "Já existe uma categoria com este nome."},
         }
+
+
+class CategoriaRapidaForm(_NomeDeCategoria, forms.ModelForm):
+    """"+ Nova categoria" dentro do formulário de despesa: só o nome; a categoria nasce ativa."""
+
+    class Meta:
+        model = CategoriaDespesa
+        fields = ["nome"]
+        error_messages = {"nome": {"required": "Informe o nome da categoria."}}
 
 
 # ---------- Filtros (GET) ----------

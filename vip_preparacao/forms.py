@@ -248,10 +248,20 @@ class ConcluirVipForm(forms.Form):
     valor = forms.DecimalField(
         label="Valor total recebido (R$)", max_digits=10, decimal_places=2, min_value=0,
         error_messages={"invalid": "Informe um valor válido, por exemplo 150.00."})
+    pagamento = forms.ChoiceField(
+        label="Pagamento", choices=[("recebido", "Recebido agora"), ("a_receber", "A Receber (cliente paga depois)")],
+        initial="recebido", required=False)
     forma = forms.ChoiceField(label="Forma de pagamento", choices=[("", "Selecione...")] + list(FormaPagamento.choices),
-                              error_messages={"required": "Informe a forma de pagamento."})
+                              required=False, error_messages={"required": "Informe a forma de pagamento."})
     data = forms.DateField(label="Data do recebimento", widget=_DataInput(), required=False,
                            error_messages={"invalid": "Data inválida."})
+
+    def clean(self):
+        dados = super().clean()
+        dados["pagamento"] = dados.get("pagamento") or "recebido"
+        if dados["pagamento"] == "recebido" and not dados.get("forma") and "forma" not in self.errors:
+            self.add_error("forma", "Informe a forma de pagamento.")
+        return dados
 
     def __init__(self, *args, registro, usuario, **kwargs):
         super().__init__(*args, **kwargs)

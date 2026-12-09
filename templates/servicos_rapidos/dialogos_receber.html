@@ -1,0 +1,33 @@
+{# Pop-ups "Registrar recebimento" (um serviço) e "Receber tudo deste cliente". O servicos_rapidos.js preenche a ação de cada botão. #}
+<dialog class="dialogo" id="dialogo-receber" aria-labelledby="dialogo-receber-titulo">
+  <div class="dialogo__cabecalho">
+    <h2 id="dialogo-receber-titulo">Registrar recebimento</h2>
+    <button type="button" class="btn btn--fantasma btn--pequeno" data-fechar-dialogo aria-label="Fechar">{% include "partials/icone.html" with nome="x" %}</button>
+  </div>
+  <p class="campo__ajuda"><strong data-receber-quem></strong></p>
+  <form method="post" action="" data-receber-form>
+    {% csrf_token %}
+    <input type="hidden" name="voltar" value="{{ request.get_full_path }}">
+    <div class="campo"><label for="receber-valor">Valor (R$)</label><input id="receber-valor" type="number" name="valor" step="0.01" min="0.01" inputmode="decimal" required></div>
+    <div class="campo"><label for="receber-forma">Forma de pagamento</label>
+      <select id="receber-forma" name="forma" required><option value="">Selecione...</option>{% for valor, rotulo in formas %}<option value="{{ valor }}">{{ rotulo }}</option>{% endfor %}</select></div>
+    {% if perms.financeiro.change_recebimento %}<div class="campo"><label for="receber-data">Data do recebimento</label><input id="receber-data" type="date" name="data" value="{{ hoje|date:'Y-m-d' }}" max="{{ hoje|date:'Y-m-d' }}"></div>{% endif %}
+    <div class="acoes"><button type="submit" class="btn">Registrar</button><button type="button" class="btn btn--secundario" data-fechar-dialogo>Cancelar</button></div>
+  </form>
+</dialog>
+
+<dialog class="dialogo" id="dialogo-receber-tudo" aria-labelledby="dialogo-receber-tudo-titulo">
+  <div class="dialogo__cabecalho">
+    <h2 id="dialogo-receber-tudo-titulo">Receber tudo deste cliente</h2>
+    <button type="button" class="btn btn--fantasma btn--pequeno" data-fechar-dialogo aria-label="Fechar">{% include "partials/icone.html" with nome="x" %}</button>
+  </div>
+  <p class="campo__ajuda">Quita de uma vez todos os serviços em aberto de <strong data-receber-quem></strong> <em>neste módulo</em>, com a mesma forma e data.</p>
+  <form method="post" action="" data-receber-form>
+    {% csrf_token %}
+    <input type="hidden" name="voltar" value="{{ request.get_full_path }}">
+    <div class="campo"><label for="tudo-forma">Forma de pagamento</label>
+      <select id="tudo-forma" name="forma" required><option value="">Selecione...</option>{% for valor, rotulo in formas %}<option value="{{ valor }}">{{ rotulo }}</option>{% endfor %}</select></div>
+    {% if perms.financeiro.change_recebimento %}<div class="campo"><label for="tudo-data">Data do recebimento</label><input id="tudo-data" type="date" name="data" value="{{ hoje|date:'Y-m-d' }}" max="{{ hoje|date:'Y-m-d' }}"></div>{% endif %}
+    <div class="acoes"><button type="submit" class="btn">Receber tudo</button><button type="button" class="btn btn--secundario" data-fechar-dialogo>Cancelar</button></div>
+  </form>
+</dialog>

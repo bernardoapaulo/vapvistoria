@@ -27,6 +27,8 @@ MODULOS = {
     "financeiro": ("/financeiro/",),
     "vip": ("/vip/",),
     "regravacoes": ("/regravacoes/",),
+    "consultas": ("/consultas/",),
+    "vistoria_cautelar": ("/vistoria-cautelar/",),
     "admin": ("/admin/",),
 }
 # "inicio" ("/") não é barrado por prefixo: o perfil sem Início é redirecionado à sua página inicial.

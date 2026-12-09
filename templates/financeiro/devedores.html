@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load financeiro_extras %}
+{% block titulo %}Devedores{% endblock %}
+{% block conteudo %}
+  <div class="cabecalho-pagina">
+    <h1>Devedores</h1>
+    <a class="btn" href="{% url 'recebimento_novo' %}">Novo recebimento</a>
+  </div>
+  {% include "partials/abas_financeiro.html" with aba="devedores" %}
+
+  <p class="campo__ajuda">Clientes com saldo em aberto de serviço <strong>já realizado</strong>. "Atrasado": a previsão de pagamento já passou ou, sem previsão, o serviço é de um mês anterior. Serviço do mês corrente é "a receber" normal.</p>
+  <div class="faixas">
+    <div class="faixa"><span>Total devido ({{ paginator.count }} cliente{{ paginator.count|pluralize }})</span><strong>{{ total_geral|moeda }}</strong></div>
+  </div>
+
+  <form method="get" class="cartao filtros nao-imprimir">
+    <div class="filtros__grade">
+      <div class="campo"><label for="id_q">Busca</label>{{ form.q }}</div>
+      <div class="campo"><label for="id_cliente">Cliente</label>{{ form.cliente }}</div>
+      <div class="campo"><label for="id_de">Serviços de</label>{{ form.de }}</div>
+      <div class="campo"><label for="id_ate">Até</label>{{ form.ate }}</div>
+      <div class="campo"><label for="id_ordem">Ordenar por</label>{{ form.ordem }}</div>
+      <div class="campo campo--check">{{ form.atrasados }} <label for="id_atrasados">Só atrasados</label></div>
+    </div>
+    <div class="acoes">
+      <button type="submit" class="btn">Filtrar</button>
+      <a class="btn btn--secundario" href="{% url 'devedores' %}">Limpar</a>
+    </div>
+  </form>
+
+  <div class="cartao tabela-wrap">
+    {% include "financeiro/devedores_tabela.html" with linhas=devedores %}
+  </div>
+  {% include "partials/paginacao.html" %}
+{% endblock %}

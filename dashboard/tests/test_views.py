@@ -72,7 +72,7 @@ class DashboardTelaTest(BaseDashboardTest):
         ind = resp.context["indicadores"]
         self.assertEqual((ind["servicos"], ind["alunos_atendidos"]), (4, 1))
         self.assertEqual([(c["rotulo"], c["valor"]) for c in resp.context["categorias"]],
-                         [("Vistoria cautelar", 2), ("Regravação", 0), ("Capacitação", 1), ("Limpeza", 1),
+                         [("Vistoria cautelar", 2), ("Consulta veicular", 0), ("Regravação", 0), ("Capacitação", 1), ("Limpeza", 1),
                           ("Pequenos reparos", 0)])
         self.assertContains(resp, "+300%")
         self.assertContains(resp, "Como os números são calculados")

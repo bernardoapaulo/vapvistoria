@@ -206,7 +206,7 @@ def _faltando_para_concluir(r):
 
 
 @transaction.atomic
-def concluir(registro, total, forma, data_recebimento, usuario, pode_alterar_valor):
+def concluir(registro, total, forma, data_recebimento, usuario, pode_alterar_valor, a_receber=False):
     """
     Conclui o serviço e lança os recebimentos (um por item). Idempotente: concluir de novo não gera outro recebimento.
     `total` só vale para quem pode alterar o valor: se diferir da soma dos itens, os itens são reajustados em
@@ -237,7 +237,8 @@ def concluir(registro, total, forma, data_recebimento, usuario, pode_alterar_val
         raise ValidationError("Todos os serviços precisam ter valor maior que zero para lançar o recebimento.")
 
     data_recebimento = data_recebimento or timezone.localdate()
-    financeiro.exigir_mes_aberto(data_recebimento, acao="concluir e lançar o recebimento")
+    if not a_receber:
+        financeiro.exigir_mes_aberto(data_recebimento, acao="concluir e lançar o recebimento")
     data_atendimento = r.data_devolucao or data_recebimento
     veiculo = _veiculo(r)
 
@@ -247,24 +248,28 @@ def concluir(registro, total, forma, data_recebimento, usuario, pode_alterar_val
             antes = historico_atendimento.estado(a)
             a.status, a.valor_cobrado, a.desconto, a.data_atendimento = (
                 Atendimento.Status.CONCLUIDO, item.valor, ZERO, data_atendimento)
+            a.previsao_pagamento = r.previsao_pagamento if a_receber else None
             a.save()
             historico_atendimento.registrar_mudancas(a, antes, usuario)
         else:
             a = Atendimento.objects.create(
                 cliente=r.cliente, tipo_servico=item.servico, veiculo=veiculo, data_atendimento=data_atendimento,
                 valor_cobrado=item.valor, desconto=ZERO, status=Atendimento.Status.CONCLUIDO,
+                previsao_pagamento=r.previsao_pagamento if a_receber else None,
                 observacoes=f"Gerado pelo registro VIP/Preparação #{r.pk}.", registrado_por=usuario)
             historico_atendimento.registrar_criacao(a, usuario)
             item.atendimento = a
             item.save(update_fields=["atendimento"])
-        financeiro.registrar_recebimento(
-            a, item.valor, data_recebimento, forma, f"VIP/Preparação #{r.pk} · {item.servico.nome}", usuario)
+        if not a_receber:
+            financeiro.registrar_recebimento(
+                a, item.valor, data_recebimento, forma, f"VIP/Preparação #{r.pk} · {item.servico.nome}", usuario)
 
     anterior = r.valor
     recalcular_total(r)
     r.status, r.concluido_em, r.concluido_por, r.alterado_por = RegistroVip.Status.CONCLUIDO, timezone.now(), usuario, usuario
     r.save()
-    texto = (f"Concluído: {reais(r.valor)} recebido em {data_recebimento:%d/%m/%Y} "
+    quando = "a receber (lançado como conta a receber no Financeiro)" if a_receber else f"recebido em {data_recebimento:%d/%m/%Y}"
+    texto = (f"Concluído: {reais(r.valor)} {quando} "
              f"({len(itens)} serviço(s), {len(itens)} atendimento(s))")
     if anterior != r.valor:
         texto += f"; total alterado de {reais(anterior)}"

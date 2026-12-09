@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% load static financeiro_extras %}
+{% block titulo %}{{ modulo.titulo }}{% endblock %}
+{% block conteudo %}
+  <div class="cabecalho-pagina">
+    <h1>{{ modulo.titulo }}</h1>
+    {% if pode_criar %}<a class="btn" href="{{ url_novo }}">{% include "partials/icone.html" with nome="plus" %}Nova {{ modulo.singular|lower }}</a>{% endif %}
+  </div>
+  {% include "servicos_rapidos/abas.html" with aba="todas" %}
+
+  <form method="get" class="cartao filtros">
+    <div class="filtros__grade">
+      <div class="campo"><label for="f-q">Busca</label>
+        <input id="f-q" type="search" name="q" value="{{ f.q }}" placeholder="Placa ou cliente"></div>
+      <div class="campo"><label for="f-pagamento">Pagamento</label>
+        <select id="f-pagamento" name="pagamento">
+          <option value="">Todos</option>
+          <option value="pago" {% if f.pagamento == "pago" %}selected{% endif %}>Pago</option>
+          <option value="a_receber" {% if f.pagamento == "a_receber" %}selected{% endif %}>A Receber</option>
+        </select></div>
+      <div class="campo"><label for="f-cliente">Cliente</label>
+        <select id="f-cliente" name="cliente"><option value="">Todos</option>
+          {% for c in clientes %}<option value="{{ c.pk }}" {% if c.pk|stringformat:"s" == f.cliente %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}
+        </select></div>
+      <div class="campo"><label for="f-de">De</label><input id="f-de" type="date" name="de" value="{{ f.de }}"></div>
+      <div class="campo"><label for="f-ate">Até</label><input id="f-ate" type="date" name="ate" value="{{ f.ate }}"></div>
+    </div>
+    <div class="acoes">
+      <button type="submit" class="btn">Filtrar</button>
+      <a class="btn btn--secundario" href="{{ url_lista }}">Limpar</a>
+    </div>
+  </form>
+
+  <div class="cartao tabela-wrap">
+    {% if object_list %}
+    <table class="responsiva">
+      <thead><tr><th>Data</th><th>Placa</th><th>Cliente</th><th>Serviço</th><th class="numero">Valor</th><th>Pagamento</th><th>Previsão</th><th></th></tr></thead>
+      <tbody>
+        {% for a in object_list %}
+        <tr>
+          <td data-rotulo="Data">{{ a.data_atendimento|date:"d/m/Y" }}</td>
+          <td data-rotulo="Placa"><span class="placa">{{ a.veiculo.placa }}</span></td>
+          <td data-rotulo="Cliente"><strong>{{ a.pessoa_nome }}</strong></td>
+          <td data-rotulo="Serviço">{{ a.tipo_servico.nome }}</td>
+          <td data-rotulo="Valor" class="numero">{{ a.valor_final|moeda }}</td>
+          <td data-rotulo="Pagamento">{% if a.saldo > 0 %}<span class="etiqueta etiqueta--pagto-{{ a.situacao_pagamento }}">{% if a.situacao_pagamento == "parcial" %}Parcial: falta {{ a.saldo|moeda }}{% else %}A Receber{% endif %}</span>{% else %}<span class="etiqueta etiqueta--pagto-pago">Pago</span>{% endif %}</td>
+          <td data-rotulo="Previsão">{% if a.saldo > 0 %}{{ a.previsao_pagamento|date:"d/m/Y"|default:"—" }}{% else %}—{% endif %}</td>
+          <td><div class="acoes acoes--linha">
+            {% if pode_receber and a.saldo > 0 %}
+              <button type="button" class="btn btn--pequeno" data-receber data-url="{% url modulo.slug|add:'_receber' a.pk %}" data-saldo="{{ a.saldo|stringformat:'.2f' }}" data-quem="{{ a.pessoa_nome }} · {{ a.veiculo.placa }}">Registrar recebimento</button>
+              <button type="button" class="btn btn--secundario btn--pequeno" data-receber-tudo data-url="{% url modulo.slug|add:'_receber_tudo' a.cliente_id %}" data-quem="{{ a.pessoa_nome }}">Receber tudo deste cliente</button>
+            {% endif %}
+            <a class="btn btn--secundario btn--pequeno" href="{{ a.get_absolute_url }}">Ver</a>
+          </div></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <div class="vazio"><p>Nenhum registro encontrado.</p>{% if pode_criar %}<a class="btn" href="{{ url_novo }}">Registrar a primeira</a>{% endif %}</div>
+    {% endif %}
+  </div>
+  {% include "partials/paginacao.html" %}
+
+  {% if pode_receber %}{% include "servicos_rapidos/dialogos_receber.html" %}{% endif %}
+{% endblock %}
+{% block scripts %}
+  <script src="{% static 'js/vip_comum.js' %}"></script>
+  <script src="{% static 'js/servicos_rapidos.js' %}"></script>
+{% endblock %}

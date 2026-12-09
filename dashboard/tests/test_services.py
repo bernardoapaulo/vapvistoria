@@ -14,7 +14,7 @@ class IndicadoresOperacionaisTest(BaseDashboardTest):
         ind = services.indicadores_operacionais(filtros())
         self.assertEqual(ind["servicos"], 4)  # cancelado e em andamento não contam
         self.assertEqual(ind["por_categoria"], {
-            "vistoria_cautelar": 2, "regravacao": 0, "capacitacao": 1, "limpeza": 1, "pequenos_reparos": 0})
+            "vistoria_cautelar": 2, "consulta": 0, "regravacao": 0, "capacitacao": 1, "limpeza": 1, "pequenos_reparos": 0})
 
     def test_alunos_atendidos_conta_alunos_diferentes(self):
         self.criar(status="concluido", data_atendimento=date(2025, 3, 20), tipo_servico=self.curso, veiculo=None,
@@ -207,7 +207,7 @@ class SeriesMensaisTest(BaseDashboardTest):
         cfg = graficos.mensal(services.faturamento_mensal(filtros()), "Faturamento", formato="moeda")
         self.assertEqual(len(cfg["labels"]), 12)
         self.assertTrue(all(isinstance(v, float) for v in cfg["series"][0]["dados"]))
-        self.assertEqual(len(cfg["series_empilhadas"]), 5)
+        self.assertEqual(len(cfg["series_empilhadas"]), 6)
 
 
 class AgendaPorDiaEHorarioTest(BaseDashboardTest):

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block conteudo %}
+  <h1>{{ titulo }}</h1>
+  <form method="post" class="cartao" novalidate{% if form.is_multipart %} enctype="multipart/form-data"{% endif %} data-despesa-form>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="erro-geral" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+
+    {% for campo in form %}
+      <div class="campo{% if campo.errors %} campo--com-erro{% endif %}{% if campo.widget_type == 'checkbox' %} campo--check{% endif %}">
+        {% if campo.widget_type == 'checkbox' %}
+          {{ campo }} {{ campo.label_tag }}
+        {% else %}
+          {{ campo.label_tag }}
+          {{ campo }}
+        {% endif %}
+        {% if campo.name == "categoria" and pode_criar_categoria %}
+          <div class="campo__ajuda">
+            <button type="button" class="btn btn--secundario btn--pequeno" data-abrir-dialogo="dialogo-categoria" aria-haspopup="dialog">{% include "partials/icone.html" with nome="plus" %}Nova categoria</button>
+          </div>
+        {% endif %}
+        {% if campo.help_text %}<div class="campo__ajuda">{{ campo.help_text }}</div>{% endif %}
+        {% for erro in campo.errors %}<div class="campo__erro">{{ erro }}</div>{% endfor %}
+      </div>
+    {% endfor %}
+
+    <div class="acoes">
+      <button type="submit" class="btn">Salvar</button>
+      <a class="btn btn--secundario" href="{% if object %}{{ object.get_absolute_url }}{% else %}{{ url_voltar }}{% endif %}">Cancelar</a>
+    </div>
+  </form>
+
+  {% if pode_criar_categoria %}
+  {# A categoria nova é criada por um pedido em segundo plano: o que foi digitado no formulário não se perde #}
+  <dialog class="dialogo" id="dialogo-categoria" aria-labelledby="dialogo-categoria-titulo">
+    <div class="dialogo__cabecalho">
+      <h2 id="dialogo-categoria-titulo">Nova categoria de despesa</h2>
+      <button type="button" class="btn btn--fantasma btn--pequeno" data-fechar-dialogo aria-label="Fechar">{% include "partials/icone.html" with nome="x" %}</button>
+    </div>
+    <form method="post" action="{% url 'categoria_despesa_rapida' %}" data-categoria-form novalidate>
+      {% csrf_token %}
+      <div class="campo">
+        <label for="categoria-nome">Nome da categoria <span aria-hidden="true">*</span></label>
+        <input id="categoria-nome" type="text" name="nome" maxlength="80" required autocomplete="off">
+        <div class="campo__erro" data-categoria-erro role="alert" hidden></div>
+      </div>
+      <div class="acoes">
+        <button type="submit" class="btn">Criar e selecionar</button>
+        <button type="button" class="btn btn--secundario" data-fechar-dialogo>Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
+{% endblock %}
+{% block scripts %}
+  <script src="{% static 'js/vip_comum.js' %}"></script>
+  <script src="{% static 'js/despesa_categoria.js' %}"></script>
+{% endblock %}

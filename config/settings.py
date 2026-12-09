@@ -67,6 +67,7 @@ INSTALLED_APPS = [
     "financeiro",
     "vip_preparacao",
     "regravacoes",
+    "servicos_rapidos",
 ]
 
 MIDDLEWARE = [

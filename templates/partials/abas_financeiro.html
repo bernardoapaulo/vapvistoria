@@ -2,6 +2,7 @@
 <nav class="abas nao-imprimir">
   <a href="{% url 'financeiro' %}" class="{% if aba == 'dashboard' %}ativo{% endif %}">Resumo</a>
   <a href="{% url 'contas_receber' %}" class="{% if aba == 'receber' %}ativo{% endif %}">A receber</a>
+  <a href="{% url 'devedores' %}" class="{% if aba == 'devedores' %}ativo{% endif %}">Devedores</a>
   <a href="{% url 'contas_pagar' %}" class="{% if aba == 'pagar' %}ativo{% endif %}">A pagar</a>
   <a href="{% url 'fluxo_caixa' %}" class="{% if aba == 'fluxo' %}ativo{% endif %}">Fluxo de caixa</a>
   <a href="{% url 'recebimento_lista' %}" class="{% if aba == 'recebimentos' %}ativo{% endif %}">Recebimentos</a>

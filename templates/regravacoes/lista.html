@@ -65,7 +65,7 @@
             <div class="acoes acoes--linha">
               <a class="btn btn--secundario btn--pequeno" href="{{ r.get_absolute_url }}">Ver</a>
               {% if pode_editar and not r.lancado %}<a class="btn btn--secundario btn--pequeno" href="{% url 'regravacao_editar' r.pk %}">Editar</a>{% endif %}
-              {% if pode_concluir and not r.lancado and not r.cancelada %}
+              {% if pode_concluir and not r.quitada and not r.cancelada %}
                 <button type="button" class="btn btn--pequeno" data-concluir-reg data-url="{% url 'regravacao_concluir' r.pk %}" data-voltar="{{ request.get_full_path }}" data-placa="{{ r.placa }}"
                         data-concluida="{{ r.data_concluida|date:'Y-m-d' }}" data-tecnico="{{ r.tecnico_id|default_if_none:'' }}" data-situacao="{{ r.recebimento_situacao }}"
                         data-forma="{{ r.forma_pagamento }}" data-recebimento="{{ r.data_recebimento|date:'Y-m-d' }}">Concluir</button>

@@ -14,6 +14,7 @@
     <h2>Dados</h2>
     <dl class="detalhes">
       <div><dt>Empresa / profissão</dt><dd>{{ object.empresa_profissao|default:"—" }}</dd></div>
+      <div><dt>Cidade</dt><dd>{{ object.cidade|default:"—" }}</dd></div>
       <div><dt>Telefone / WhatsApp</dt><dd>{{ object.telefone|default:"—" }}</dd></div>
     </dl>
     {% if object.observacoes %}<h3>Observações</h3><p>{{ object.observacoes|linebreaksbr }}</p>{% endif %}

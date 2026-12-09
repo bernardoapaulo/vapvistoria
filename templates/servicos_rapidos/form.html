@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block conteudo %}
+  <div class="cabecalho-pagina">
+    <h1>{{ titulo }}</h1>
+    <a class="btn btn--secundario" href="{{ url_lista }}">Cancelar</a>
+  </div>
+  {% include "servicos_rapidos/abas.html" with aba="novo" %}
+
+  <form method="post" novalidate class="cartao" data-rapido-form>
+    {% csrf_token %}
+    <input type="hidden" name="token" value="{{ token }}">
+    {% if form.non_field_errors %}<div class="erro-geral" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+
+    <div class="grade-campos">
+      {# Cliente: lista com busca (o JavaScript troca por um campo de busca; sem ele, é a lista comum) #}
+      <div class="campo campo--larga{% if form.cliente.errors %} campo--com-erro{% endif %}" data-cliente-campo>
+        <label for="{{ form.cliente.id_for_label }}">{{ form.cliente.label }} <span aria-hidden="true">*</span></label>
+        {{ form.cliente }}
+        <div class="campo__ajuda">
+          Digite para buscar entre os clientes cadastrados.
+          {% if pode_cadastrar_cliente %}<a href="{% url 'cliente_novo' %}?next={{ request.path|urlencode }}" data-novo-cliente>Cadastrar novo cliente</a>{% endif %}
+        </div>
+        {% for erro in form.cliente.errors %}<div class="campo__erro">{{ erro }}</div>{% endfor %}
+      </div>
+
+      {% include "vip_preparacao/campo.html" with campo=form.placa %}
+      {% include "vip_preparacao/campo.html" with campo=form.data %}
+      {% include "vip_preparacao/campo.html" with campo=form.servico larga=1 ajuda=form.servico.help_text %}
+      {% include "vip_preparacao/campo.html" with campo=form.valor ajuda=form.valor.help_text %}
+    </div>
+
+    <fieldset class="campo{% if form.pagamento.errors %} campo--com-erro{% endif %}">
+      <legend>Pagamento <span aria-hidden="true">*</span></legend>
+      {% for opcao in form.pagamento %}<label for="{{ opcao.id_for_label }}">{{ opcao.tag }} {{ opcao.choice_label }}</label> {% endfor %}
+      {% for erro in form.pagamento.errors %}<div class="campo__erro">{{ erro }}</div>{% endfor %}
+    </fieldset>
+
+    <div class="grade-campos" data-bloco="pago">
+      {% include "vip_preparacao/campo.html" with campo=form.forma %}
+      {% include "vip_preparacao/campo.html" with campo=form.data_recebimento ajuda="Em branco = hoje. O valor entra no Financeiro como recebimento agora." %}
+    </div>
+    <div class="grade-campos" data-bloco="a_receber">
+      {% include "vip_preparacao/campo.html" with campo=form.previsao_pagamento ajuda=form.previsao_pagamento.help_text %}
+    </div>
+
+    {% include "vip_preparacao/campo.html" with campo=form.observacoes %}
+
+    <div class="acoes">
+      <button type="submit" class="btn" data-enviar>Salvar</button>
+      <a class="btn btn--secundario" href="{{ url_lista }}">Cancelar</a>
+    </div>
+  </form>
+{% endblock %}
+{% block scripts %}
+  <script src="{% static 'js/vap_form.js' %}"></script>
+  <script src="{% static 'js/servicos_rapidos.js' %}"></script>
+{% endblock %}

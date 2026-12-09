@@ -30,8 +30,8 @@ from .models import (
 )
 
 MARCADOR_EMPRESA = "[EXEMPLO] "
-PARCEIROS = [("Despachante Exemplo Ltda", "(00) 90000-1001", "Despachante"), ("Loja de Peças Modelo", "(00) 90000-1002", "Loja de autopeças"),
-             ("Oficina Teste do Zé", "(00) 90000-1003", "Oficina mecânica"), ("Consultor Fictício Souza", "(00) 90000-1004", "Consultor automotivo")]
+PARCEIROS = [("Despachante Exemplo Ltda", "(00) 90000-1001", "Despachante", "Serra"), ("Loja de Peças Modelo", "(00) 90000-1002", "Loja de autopeças", "Vila Velha"),
+             ("Oficina Teste do Zé", "(00) 90000-1003", "Oficina mecânica", "Serra"), ("Consultor Fictício Souza", "(00) 90000-1004", "Consultor automotivo", "")]
 TECNICOS = [("Técnico Exemplo da Silva", "Técnico responsável", "REG-0001"), ("Técnica Modelo Pereira", "Técnica em vistoria", "REG-0002"),
             ("Técnico Teste Almeida", "Técnico responsável", "")]
 # (placa, marca, modelo, ano/modelo, cor, chassi, motor)  — todos inventados
@@ -135,7 +135,7 @@ def gerar_regravacoes(usuarios, refazer=False):
     hoje = timezone.localdate()
     dia = lambda n: hoje + timedelta(days=n)
     cfg = preparar_empresa()
-    parceiros = [Parceiro.objects.get_or_create(nome=n, defaults={"telefone": t, "empresa_profissao": e})[0] for n, t, e in PARCEIROS]
+    parceiros = [Parceiro.objects.get_or_create(nome=n, defaults={"telefone": t, "empresa_profissao": e, "cidade": c})[0] for n, t, e, c in PARCEIROS]
     tecnicos = [Tecnico.objects.get_or_create(nome=n, defaults={"funcao": f, "credencial": c})[0] for n, f, c in TECNICOS]
 
     # (motor, chassi, parceiro?, agendada, concluída, valor, recebido?, forma, completo(anexos)?, emitir docs?)

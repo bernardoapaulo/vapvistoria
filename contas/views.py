@@ -8,6 +8,7 @@ from agenda.consultas import contar_pendencias
 from agenda.models import Agendamento
 from atendimentos.models import Atendimento
 from cadastros.models import Aluno, Cliente, Veiculo
+from dashboard.inicio import caixas_da_pagina_inicial
 from dashboard.services import resumo_do_mes
 from financeiro.services import resumo_do_mes as resumo_financeiro_do_mes
 from servicos.models import TipoServico
@@ -35,6 +36,8 @@ class InicioView(LoginRequiredMixin, TemplateView):
             ctx["resumo_mes"] = resumo_do_mes(com_valores=self.request.user.has_perm("atendimentos.ver_faturamento"))
         if self.request.user.has_perm("financeiro.ver_financeiro"):
             ctx["resumo_financeiro"] = resumo_financeiro_do_mes()
+        # As 4 caixas (Devedores, A Receber, Agendados, A Realizar): só entra o que o perfil pode ver (dashboard/inicio.py)
+        ctx["caixas"] = caixas_da_pagina_inicial(self.request.user)
         if self.request.user.has_perm("agenda.view_agendamento"):
             ctx["agenda_hoje"] = Agendamento.objects.com_detalhes().hoje()
             ctx["total_pendencias"] = contar_pendencias()

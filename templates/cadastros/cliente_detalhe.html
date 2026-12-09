@@ -14,7 +14,7 @@
     <h2>Dados do cliente</h2>
     <dl class="detalhes">
       <div><dt>CPF/CNPJ</dt><dd>{{ object.cpf_cnpj_mascarado|default:"—" }}</dd></div>
-      <div><dt>Telefone</dt><dd>{{ object.telefone }}</dd></div>
+      <div><dt>Telefone</dt><dd>{{ object.telefone|default:"—" }}</dd></div>
       <div><dt>WhatsApp</dt><dd>{{ object.whatsapp|default:"—" }}</dd></div>
       <div><dt>E-mail</dt><dd>{{ object.email|default:"—" }}</dd></div>
       <div><dt>Cadastrado em</dt><dd>{{ object.data_cadastro|date:"d/m/Y" }}</dd></div>

@@ -23,7 +23,6 @@ class ClienteForm(forms.ModelForm):
         widgets = {"data_cadastro": _DataInput(), "observacoes": forms.Textarea(attrs={"rows": 3})}
         error_messages = {
             "nome": {"required": "Informe o nome do cliente."},
-            "telefone": {"required": "Informe um telefone para contato."},
         }
 
 
@@ -158,3 +157,5 @@ class VeiculoForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["proprietario"].empty_label = "Selecione o cliente"
         self.fields["placa"].widget.attrs["placeholder"] = "ABC1D23"
+        for campo in ("marca", "modelo", "ano", "cor"):   # opcionais só no cadastro rápido por placa (Consultas/Vistoria)
+            self.fields[campo].required = True

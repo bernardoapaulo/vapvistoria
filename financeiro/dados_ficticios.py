@@ -121,3 +121,28 @@ def gerar_despesas(usuarios, refazer=False):
         FechamentoMes.objects.create(mes=mes, fechado=True, fechado_por=admin, fechado_em=timezone.now())
         regras.auditar(Entidade.MES, mes.year * 100 + mes.month, "fechado", f"Mês {mes:%m/%Y} fechado.", admin)
     return len(criadas)
+
+
+# Categorias criadas "na hora" (como o botão + Nova categoria do formulário de despesa faz) e despesas nelas.
+CATEGORIAS_NOVAS = [
+    ("Seguros", [("Seguro do galpão (anual)", 540, 14), ("Seguro dos equipamentos", 210, 30)]),
+    ("Contabilidade", [("Honorários do contador", 380, 12), ("Honorários do contador", 380, 42)]),
+]
+
+
+def gerar_categorias_novas(usuarios):
+    """Despesas em categorias fora das padrão. Idempotente: quem já existe não é criado de novo."""
+    admin, hoje, criadas = usuarios[0], timezone.localdate(), 0
+    for nome, despesas in CATEGORIAS_NOVAS:
+        categoria, _ = CategoriaDespesa.objects.get_or_create(nome=nome)
+        for descricao, valor, dias_atras in despesas:
+            vencimento = hoje - timedelta(days=dias_atras)
+            if Despesa.objects.filter(descricao=descricao, categoria=categoria, vencimento=vencimento).exists():
+                continue
+            pago = dias_atras > 20
+            Despesa.objects.create(
+                descricao=descricao, categoria=categoria, valor=Decimal(valor), vencimento=vencimento,
+                data_pagamento=vencimento if pago else None, forma_pagamento=FormaPagamento.PIX if pago else "",
+                fornecedor="Fornecedor Exemplo", criado_por=admin, alterado_por=admin)
+            criadas += 1
+    return criadas

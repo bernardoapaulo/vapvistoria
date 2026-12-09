@@ -1,0 +1,5 @@
+{# Navegação interna de Consultas / Vistoria Cautelar (mesmo componente .abas). Uso: include com aba="todas|novo" #}
+<nav class="abas nao-imprimir" aria-label="Seções de {{ modulo.titulo }}">
+  <a href="{{ url_lista }}" class="{% if aba == 'todas' %}ativo{% endif %}"{% if aba == 'todas' %} aria-current="page"{% endif %}>Todas</a>
+  {% if perms.atendimentos.add_atendimento %}<a href="{{ url_novo }}" class="{% if aba == 'novo' %}ativo{% endif %}"{% if aba == 'novo' %} aria-current="page"{% endif %}>Novo</a>{% endif %}
+</nav>

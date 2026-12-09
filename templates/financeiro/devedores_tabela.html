@@ -1,0 +1,25 @@
+{# Tabela de devedores (página de Devedores e caixa da página inicial). Uso: include com linhas=[...] e pode_receber #}
+{% load financeiro_extras %}
+{% if linhas %}
+<table class="responsiva">
+  <thead><tr><th>Cliente</th><th class="numero">Total devido</th><th class="numero">Serviços em aberto</th><th>Mais antigo</th><th>Previsão</th><th>Situação</th><th></th></tr></thead>
+  <tbody>
+    {% for d in linhas %}
+    <tr>
+      <td data-rotulo="Cliente"><strong>{{ d.cliente__nome }}</strong></td>
+      <td data-rotulo="Total devido" class="numero"><strong>{{ d.total|moeda }}</strong></td>
+      <td data-rotulo="Serviços em aberto" class="numero">{{ d.quantidade }}</td>
+      <td data-rotulo="Mais antigo">{{ d.mais_antigo|date:"d/m/Y" }} ({{ d.dias_mais_antigo }} dia{{ d.dias_mais_antigo|pluralize }})</td>
+      <td data-rotulo="Previsão">{{ d.previsao|date:"d/m/Y"|default:"—" }}</td>
+      <td data-rotulo="Situação">{% if d.atrasado %}<span class="etiqueta etiqueta--fin-atrasado">Atrasado</span>{% else %}<span class="etiqueta etiqueta--fin-a_vencer">Em dia</span>{% endif %}</td>
+      <td><div class="acoes acoes--linha">
+        {% if pode_receber %}<a class="btn btn--pequeno" href="{% url 'contas_receber' %}?cliente={{ d.cliente_id }}">Registrar recebimento</a>{% endif %}
+        {% if perms.cadastros.view_cliente %}<a class="btn btn--secundario btn--pequeno" href="{% url 'cliente_detalhe' d.cliente_id %}">Ver cliente</a>{% endif %}
+      </div></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+  <p class="vazio">Nenhum cliente devendo{% if request.GET %} para estes filtros{% endif %}.</p>
+{% endif %}

@@ -17,6 +17,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from atendimentos.models import Atendimento
+from cadastros import textos
 from cadastros.models import Cliente
 from cadastros.validators import normalizar_placa, validar_placa
 from financeiro.models import Auditavel, FormaPagamento
@@ -47,6 +48,7 @@ class Parceiro(models.Model):
     nome = models.CharField("nome", max_length=150)
     telefone = models.CharField("telefone / WhatsApp", max_length=20, blank=True)
     empresa_profissao = models.CharField("empresa ou profissão", max_length=120, blank=True)
+    cidade = models.CharField("cidade", max_length=80, blank=True)
     observacoes = models.TextField("observações", blank=True)
     ativo = models.BooleanField("ativo", default=True)
     criado_em = models.DateTimeField("criado em", auto_now_add=True)
@@ -62,6 +64,11 @@ class Parceiro(models.Model):
 
     def get_absolute_url(self):
         return reverse("parceiro_detalhe", args=[self.pk])
+
+    def save(self, *args, **kwargs):
+        # "serra", " SERRA " e "Serra" viram a mesma cidade (mesma regra de Alunos).
+        self.cidade = textos.canonico(Parceiro, "cidade", self.cidade, self.pk)
+        super().save(*args, **kwargs)
 
 
 class Tecnico(models.Model):
@@ -204,7 +211,13 @@ class RegistroRegravacao(Auditavel):
     # ---------- Propriedades de apoio ----------
     @property
     def lancado(self):
+        """Está no Financeiro (atendimento concluído criado), pago ou ainda a receber."""
         return self.lancado_em is not None
+
+    @property
+    def quitada(self):
+        """Lançada no Financeiro E recebida (o que antes se chamava só de "lançada")."""
+        return self.lancado_em is not None and self.recebimento_situacao == self.Situacao.RECEBIDO
 
     @property
     def status(self):

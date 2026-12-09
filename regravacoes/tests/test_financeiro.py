@@ -68,10 +68,16 @@ class LancamentoNoFinanceiroTest(BaseRegravacaoTest):
         existente.refresh_from_db()
         self.assertEqual(existente.atendimento.veiculo, self.veiculo_outro)
 
-    def test_so_concluida_ou_so_recebida_nao_lanca(self):
+    def test_concluida_e_pendente_vai_para_o_financeiro_como_conta_a_receber(self):
+        """Serviço finalizado nunca fica fora do sistema: sem recebimento, vira atendimento concluído com saldo."""
         r = self.registro()
         self.concluir(r, situacao="pendente")
-        self.assertEqual((Recebimento.objects.count(), RegistroRegravacao.objects.get().lancado), (0, False))
+        r = RegistroRegravacao.objects.get()
+        a = r.atendimento
+        self.assertEqual((Recebimento.objects.count(), r.lancado, r.quitada), (0, True, False))
+        self.assertEqual((a.status, a.valor_pago, a.valor_em_aberto), ("concluido", 0, r.valor))
+
+    def test_so_recebida_sem_conclusao_nao_lanca(self):
         r2 = self.registro(placa="REC2A23")
         self.concluir(r2, data_concluida="", tecnico="")                          # recebido, mas sem conclusão
         self.assertFalse(RegistroRegravacao.objects.get(pk=r2.pk).lancado)
@@ -80,7 +86,7 @@ class LancamentoNoFinanceiroTest(BaseRegravacaoTest):
     def test_recebimento_marcado_depois_da_conclusao_lanca_nesse_momento_sem_duplicar(self):
         r = self.registro()
         self.concluir(r, situacao="pendente")
-        self.assertEqual(Atendimento.objects.count(), 0)
+        self.assertEqual((Atendimento.objects.count(), Recebimento.objects.count()), (1, 0))   # já é conta a receber
         self.concluir(r, situacao="recebido")
         self.concluir(r, situacao="recebido")                                      # de novo / outra aba
         self.assertEqual((Atendimento.objects.count(), Recebimento.objects.count()), (1, 1))

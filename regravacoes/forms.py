@@ -161,7 +161,7 @@ class FiltroRegravacaoForm(forms.Form):
 class ParceiroForm(forms.ModelForm):
     class Meta:
         model = Parceiro
-        fields = ["nome", "telefone", "empresa_profissao", "observacoes", "ativo"]
+        fields = ["nome", "telefone", "empresa_profissao", "cidade", "observacoes", "ativo"]
         widgets = {"observacoes": forms.Textarea(attrs={"rows": 3})}
         error_messages = {"nome": {"required": "Informe o nome do parceiro."}}
 

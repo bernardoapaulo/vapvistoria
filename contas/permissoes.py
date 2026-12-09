@@ -23,7 +23,10 @@ FUNCIONARIO = "Funcionário"
 
 # ---------------------------------------------------------------------------------------------------------------
 # CENTRAL DE ACESSO: quais módulos cada perfil ENXERGA (menu, página inicial, links e bloqueio no servidor leem daqui).
-# Módulos: inicio, clientes, alunos, veiculos, servicos, atendimentos, agenda, dashboard, financeiro, vip, admin.
+# Módulos: inicio, clientes, alunos, veiculos, servicos, atendimentos, agenda, dashboard, financeiro, vip, regravacoes,
+# consultas, vistoria_cautelar, admin. (Consultas e Vistoria Cautelar: só o Administrador; para liberar ao Funcionário
+# acrescente "consultas" e/ou "vistoria_cautelar" abaixo. O valor continua bloqueado para ele: só quem tem
+# `atendimentos.alterar_valor` o altera.)
 # Para liberar de novo um módulo ao Funcionário, acrescente o nome dele na lista abaixo (ex.: "agenda"): é só isso.
 # Ocultar NÃO apaga nada: código, dados e as permissões abaixo continuam como estão; vale módulo liberado E permissão.
 # ---------------------------------------------------------------------------------------------------------------

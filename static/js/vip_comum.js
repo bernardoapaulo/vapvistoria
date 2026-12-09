@@ -55,3 +55,13 @@
     abrir(dialogo, botao);
   });
 })();
+
+// Pop-up de conclusão: "A Receber" esconde forma e data do recebimento (o servidor valida de novo)
+(function () {
+  document.addEventListener("change", function (evento) {
+    if (!evento.target.matches("[data-pagamento-opcao]")) return;
+    var dialogo = evento.target.closest("dialog");
+    var bloco = dialogo && dialogo.querySelector("[data-pagamento-recebido]");
+    if (bloco) bloco.hidden = evento.target.value === "a_receber";
+  });
+})();

@@ -129,21 +129,35 @@ def _veiculo(r):
 
 @transaction.atomic
 def lancar(registro, usuario):
-    """Lança no Financeiro se estiver concluída e recebida. Devolve True se lançou agora (False: nada a fazer)."""
+    """
+    Lança no Financeiro assim que está CONCLUÍDA: recebida = atendimento concluído + recebimento (entrada de caixa);
+    pendente = atendimento concluído sem recebimento (conta a receber). Se foi lançada como pendente e o recebimento
+    chega depois, esta mesma função só acrescenta o recebimento (nunca um segundo atendimento).
+    Devolve True se mudou algo no Financeiro agora (False: nada a fazer).
+    """
     r = RegistroRegravacao.objects.select_for_update().select_related("cliente", "tecnico").get(pk=registro.pk)
-    if r.lancado or r.cancelada:
+    if r.cancelada or r.status != RegistroRegravacao.Status.CONCLUIDA:
         return False
-    if r.status != RegistroRegravacao.Status.CONCLUIDA or r.recebimento_situacao != Situacao.RECEBIDO:
-        return False
+    recebido = r.recebimento_situacao == Situacao.RECEBIDO
+    if r.lancado:
+        ja_recebido = r.atendimento.recebimentos.validos().exists()
+        if not recebido or ja_recebido:
+            return False       # nada novo: já lançada (a receber, ou paga)
     servico = ConfiguracaoEmpresa.obter().servico_para(r.servico_motor, r.servico_chassi)
     if servico is None:
         raise ValidationError(
             "Defina, na aba Empresa, qual tipo de serviço de Regravação vale para este caso "
             f"({r.servicos_texto.lower()}); ele é usado no Financeiro e no Dashboard.")
     if not r.valor or r.valor <= 0:
-        raise ValidationError("Informe o valor (maior que zero) para lançar o recebimento no Financeiro.")
-    financeiro.exigir_mes_aberto(r.data_recebimento, acao="lançar o recebimento da regravação")
-    veiculo = _veiculo(r)
+        if recebido or servico.valor_padrao <= 0:
+            raise ValidationError("Informe o valor (maior que zero) para lançar o recebimento no Financeiro.")
+        # A Receber sem valor informado (quem conclui pode não ter permissão de alterar valor): vale o valor padrão
+        # do serviço; o Administrador ajusta depois, se precisar.
+        r.valor = servico.valor_padrao
+        r.save(update_fields=["valor", "alterado_em"])
+    if recebido:
+        financeiro.exigir_mes_aberto(r.data_recebimento, acao="lançar o recebimento da regravação")
+    veiculo = _veiculo(r) if not r.atendimento_id else None
 
     valor = centavos(r.valor)
     if r.atendimento_id:             # reaberta antes: reaproveita o atendimento, sem criar outro
@@ -159,11 +173,14 @@ def lancar(registro, usuario):
             valor_cobrado=valor, desconto=ZERO, status=Atendimento.Status.CONCLUIDO,
             observacoes=f"Gerado pela regravação #{r.pk}.", registrado_por=usuario)
         historico_atendimento.registrar_criacao(a, usuario)
-    financeiro.registrar_recebimento(a, valor, r.data_recebimento, r.forma_pagamento, f"Regravação #{r.pk}", usuario)
+    if recebido:
+        financeiro.registrar_recebimento(a, valor, r.data_recebimento, r.forma_pagamento, f"Regravação #{r.pk}", usuario)
 
-    r.atendimento, r.lancado_em, r.alterado_por = a, timezone.now(), usuario
+    r.atendimento, r.alterado_por = a, usuario
+    r.lancado_em = r.lancado_em or timezone.now()
     r.save(update_fields=["atendimento", "lancado_em", "alterado_por", "alterado_em"])
-    _gravar(r, Tipo.FINANCEIRO, "", f"Lançado no Financeiro: {reais(valor)} (atendimento #{a.pk})", usuario)
+    situacao = "recebido" if recebido else "a receber"
+    _gravar(r, Tipo.FINANCEIRO, "", f"Lançado no Financeiro ({situacao}): {reais(valor)} (atendimento #{a.pk})", usuario)
     registro.__dict__.update(r.__dict__)
     return True
 
@@ -187,8 +204,8 @@ def reabrir(registro, usuario):
 
     r.lancado_em, r.data_concluida, r.recebimento_situacao, r.alterado_por = None, None, Situacao.PENDENTE, usuario
     r.save()
-    _gravar(r, Tipo.REABERTURA, "Concluída e recebida",
-            f"Reaberta (recebimento estornado; atendimento #{a.pk} reaberto)", usuario)
+    _gravar(r, Tipo.REABERTURA, "Concluída",
+            f"Reaberta (recebimento estornado, se havia; atendimento #{a.pk} reaberto)", usuario)
     registro.__dict__.update(r.__dict__)
     return r
 

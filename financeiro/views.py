@@ -13,7 +13,7 @@ from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.core.exceptions import ValidationError
 from django.db.models import Sum
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
@@ -23,13 +23,13 @@ from django.views.generic import FormView, ListView, TemplateView
 
 from cadastros.crud import CriarCrud, DetalheCrud, EditarCrud, ExcluirCrud, ListaCrud
 from cadastros.models import Cliente
-from dashboard import periodos
+from dashboard import inicio, periodos
 from dashboard.exportacao import numero_br, resposta_csv, texto_seguro
 from dashboard.graficos import por_categoria
 
 from . import graficos, regras, services
 from .forms import (
-    CategoriaDespesaForm, DespesaForm, EstornoForm, FiltroPeriodoForm, PagarDespesaForm, RecebimentoEdicaoForm,
+    CategoriaDespesaForm, CategoriaRapidaForm, DespesaForm, EstornoForm, FiltroPeriodoForm, PagarDespesaForm, RecebimentoEdicaoForm,
     RecebimentoForm,
 )
 from .models import CategoriaDespesa, Despesa, FechamentoMes, FormaPagamento, Recebimento, RegistroAuditoria
@@ -152,6 +152,43 @@ class ContasReceber(ModuloFinanceiro, ListView):
             "form": self.form, "hoje": self.hoje, "faixas": faixas,
             "total": sum((f["valor"] for f in faixas), 0), "querystring": parametros.urlencode(),
             "formas": FormaPagamento.choices,
+        })
+        return ctx
+
+
+# ---------- Devedores (cliente a cliente; o cálculo é de dashboard/inicio.py) ----------
+class FiltroDevedoresForm(forms.Form):
+    q = forms.CharField(required=False)
+    cliente = forms.ModelChoiceField(queryset=Cliente.objects.only("id", "nome").order_by("nome"), required=False, empty_label="Todos")
+    de = forms.DateField(required=False, widget=_DataInput())
+    ate = forms.DateField(required=False, widget=_DataInput())
+    atrasados = forms.BooleanField(required=False)
+    ordem = forms.ChoiceField(required=False, choices=[
+        ("maior_valor", "Maior valor devido"), ("mais_antigo", "Serviço mais antigo"),
+        ("mais_atrasado", "Mais atrasados primeiro"), ("nome", "Nome do cliente")])
+
+
+class Devedores(ModuloFinanceiro, ListView):
+    template_name = "financeiro/devedores.html"
+    paginate_by = 20
+    context_object_name = "devedores"
+
+    def get_queryset(self):
+        self.form, d = _filtros(FiltroDevedoresForm, self.request)
+        self.hoje = timezone.localdate()
+        self.linhas = inicio.devedores(
+            self.hoje, termo=(d.get("q") or "").strip(), cliente=d.get("cliente"), de=d.get("de"), ate=d.get("ate"),
+            so_atrasados=bool(d.get("atrasados")), ordem=d.get("ordem") or inicio.ORDEM_PADRAO)
+        return self.linhas
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        parametros = self.request.GET.copy()
+        parametros.pop("page", None)
+        ctx.update({
+            "form": self.form, "devedores": inicio.preparar(ctx["devedores"], self.hoje),
+            "total_geral": inicio.total_devido(self.linhas), "querystring": parametros.urlencode(),
+            "pode_receber": self.request.user.has_perm("financeiro.add_recebimento"),
         })
         return ctx
 
@@ -307,6 +344,10 @@ class RecebimentoEditar(ModuloFinanceiro, FormView):
         messages.success(self.request, "Recebimento atualizado.")
         return redirect(self.object)
 
+    def form_invalid(self, form):
+        messages.error(self.request, "Não foi possível salvar. Corrija os campos destacados.")
+        return super().form_invalid(form)
+
 
 class RecebimentoEstornar(ModuloFinanceiro, FormView):
     """Estorno com motivo obrigatório. O recebimento continua registrado e some do caixa."""
@@ -331,6 +372,10 @@ class RecebimentoEstornar(ModuloFinanceiro, FormView):
             return self.form_invalid(form)
         messages.success(self.request, "Recebimento estornado.")
         return redirect(self.object)
+
+    def form_invalid(self, form):
+        messages.error(self.request, "Não foi possível salvar. Corrija os campos destacados.")
+        return super().form_invalid(form)
 
 
 # ---------- Despesas ----------
@@ -388,13 +433,23 @@ class _FormularioDespesa:
         return kwargs
 
 
-class DespesaCriar(PermissaoFinanceiro, _FormularioDespesa, CriarCrud):
+class _CategoriaNoFormulario:
+    """Para o "+ Nova categoria" do formulário: só o Administrador vê o botão (e o servidor confere de novo)."""
+    template_name = "financeiro/despesa_form.html"
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["pode_criar_categoria"] = self.request.user.has_perm("financeiro.add_categoriadespesa")
+        return ctx
+
+
+class DespesaCriar(PermissaoFinanceiro, _CategoriaNoFormulario, _FormularioDespesa, CriarCrud):
     model = Despesa
     extra_context = {"titulo": "Nova despesa", "url_voltar": reverse_lazy("despesa_lista")}
     mensagem_sucesso = "Despesa registrada."
 
 
-class DespesaEditar(PermissaoFinanceiro, _FormularioDespesa, EditarCrud):
+class DespesaEditar(PermissaoFinanceiro, _CategoriaNoFormulario, _FormularioDespesa, EditarCrud):
     model = Despesa
     extra_context = {"titulo": "Editar despesa"}
 
@@ -464,6 +519,19 @@ class CategoriaCriar(PermissaoFinanceiro, CriarCrud):
     model = CategoriaDespesa
     form_class = CategoriaDespesaForm
     extra_context = {"titulo": "Nova categoria de despesa", "url_voltar": reverse_lazy("categoria_despesa_lista")}
+
+
+class CategoriaCriarRapida(ModuloFinanceiro, View):
+    """Cria a categoria na hora (sem sair do formulário de despesa). Só POST; devolve JSON para o formulário."""
+    permission_required = ["financeiro.ver_financeiro", "financeiro.add_categoriadespesa"]
+    http_method_names = ["post"]
+
+    def post(self, request):
+        form = CategoriaRapidaForm(request.POST)
+        if not form.is_valid():
+            return JsonResponse({"erro": " ".join(form.errors["nome"])}, status=400)
+        categoria = form.save()
+        return JsonResponse({"id": categoria.pk, "nome": categoria.nome}, status=201)
 
 
 class CategoriaEditar(PermissaoFinanceiro, EditarCrud):

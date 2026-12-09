@@ -4,6 +4,31 @@
 {% block conteudo %}
   <h1>Bem-vindo(a), {{ user.first_name|default:user.get_username }}!</h1>
 
+  {% if caixas.devedores %}
+  <section class="cartao" aria-labelledby="titulo-devedores">
+    <div class="cabecalho-pagina">
+      <h2 id="titulo-devedores">Devedores</h2>
+      <a class="btn btn--secundario btn--pequeno" href="{% url 'devedores' %}">Ver todos</a>
+    </div>
+    <div class="indicadores">
+      <div class="indicador indicador--saida"><span class="indicador__titulo">Total devido</span><strong>{{ caixas.devedores.total_geral|moeda }}</strong></div>
+      <div class="indicador"><span class="indicador__titulo">Clientes devendo</span><strong>{{ caixas.devedores.quantidade_clientes }}</strong></div>
+    </div>
+    <div class="tabela-wrap">
+      {% include "financeiro/devedores_tabela.html" with linhas=caixas.devedores.linhas pode_receber=caixas.pode_receber %}
+    </div>
+    {% if caixas.devedores.quantidade_clientes > caixas.devedores.mostrando %}
+      <p class="campo__ajuda">Mostrando {{ caixas.devedores.mostrando }} de {{ caixas.devedores.quantidade_clientes }} clientes (os de maior valor). <a href="{% url 'devedores' %}">Ver todos</a>.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <div class="indicadores">
+    {% if caixas.a_receber %}<a class="indicador" href="{% url 'contas_receber' %}"><span class="indicador__titulo">A Receber</span><strong>{{ caixas.a_receber.total|moeda }}</strong>{{ caixas.a_receber.quantidade }} serviço{{ caixas.a_receber.quantidade|pluralize }} em aberto</a>{% endif %}
+    {% if caixas.agendados %}<a class="indicador" href="{% url 'agenda_calendario' %}"><span class="indicador__titulo">Agendados (hoje e próximos {{ caixas.agendados.dias }} dias)</span><strong>{{ caixas.agendados.total }}</strong>{{ caixas.agendados.hoje|length }} hoje, {{ caixas.agendados.proximos|length }} nos próximos dias</a>{% endif %}
+    {% if caixas.a_realizar %}<a class="indicador" href="{% url 'atendimento_lista' %}"><span class="indicador__titulo">A Realizar</span><strong>{{ caixas.a_realizar.total }}</strong>solicitados ou em andamento</a>{% endif %}
+  </div>
+
   <div class="indicadores">
     {% if perms.atendimentos.view_atendimento %}<a class="indicador" href="{% url 'atendimento_lista' %}"><strong>{{ total_em_aberto }}</strong>Atendimentos em aberto</a>{% endif %}
     {% if perms.cadastros.view_cliente %}<a class="indicador" href="{% url 'cliente_lista' %}"><strong>{{ total_clientes }}</strong>Clientes</a>{% endif %}

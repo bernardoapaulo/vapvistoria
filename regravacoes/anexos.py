@@ -5,6 +5,7 @@ Validação e preparo dos anexos (PDF, JPEG, PNG, WebP). O conteúdo é conferid
 O limite de tamanho é configurável (REGRAVACAO_ANEXO_MAX_MB, padrão 10 MB).
 """
 import os
+import re
 from io import BytesIO
 
 from django.core.exceptions import ValidationError
@@ -14,7 +15,8 @@ from pypdf.errors import PyPdfError
 from vip_preparacao import fotos
 
 MENSAGEM_INVALIDO = "O arquivo enviado não é um PDF nem uma imagem válida. Envie PDF, JPEG, PNG ou WebP."
-PERIGOSOS = (b"/JavaScript", b"/JS", b"/Launch", b"/OpenAction", b"/AA", b"/EmbeddedFile")
+# Nomes PDF INTEIROS (seguidos de separador): "/AA" não pode casar com a fonte "/AAAAAA+Arial".
+PERIGOSOS = re.compile(rb"/(?:JavaScript|JS|Launch|OpenAction|AA|EmbeddedFiles?)(?![^\x00\t\n\x0c\r ()<>\[\]{}/%])")
 
 
 def limite_bytes():
@@ -24,7 +26,7 @@ def limite_bytes():
 def _validar_pdf(dados):
     if b"%%EOF" not in dados[-1024:]:
         raise ValidationError("O PDF parece estar incompleto ou corrompido.")
-    if any(marca in dados for marca in PERIGOSOS):
+    if PERIGOSOS.search(dados):
         raise ValidationError("Este PDF contém scripts ou arquivos embutidos e não é aceito. Envie um PDF comum.")
     try:
         leitor = PdfReader(BytesIO(dados), strict=False)

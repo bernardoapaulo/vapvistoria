@@ -19,7 +19,7 @@
         {% for c in object_list %}
         <tr>
           <td data-rotulo="Nome"><strong>{{ c.nome }}</strong></td>
-          <td data-rotulo="Telefone">{{ c.telefone }}</td>
+          <td data-rotulo="Telefone">{{ c.telefone|default:"—" }}</td>
           <td data-rotulo="Veículos">{{ c.qtd_veiculos }}</td>
           <td><a class="btn btn--secundario btn--pequeno" href="{{ c.get_absolute_url }}">Ver</a></td>
         </tr>

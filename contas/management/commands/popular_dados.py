@@ -15,8 +15,9 @@ from atendimentos.dados_ficticios import gerar_atendimentos
 from cadastros.dados_ficticios import gerar_turmas_e_alunos
 from cadastros.models import Cliente, Veiculo
 from contas.permissoes import ADMINISTRADOR, FUNCIONARIO, criar_grupos
-from financeiro.dados_ficticios import gerar_despesas
+from financeiro.dados_ficticios import gerar_categorias_novas, gerar_despesas
 from regravacoes.dados_ficticios import gerar_regravacoes
+from servicos_rapidos.dados_ficticios import gerar_consultas_e_vistorias
 from servicos.models import TipoServico
 from vip_preparacao.dados_ficticios import gerar_registros_vip
 
@@ -44,6 +45,9 @@ CLIENTES = [
     ("Juliana Exemplo Rocha", "", "(11) 90000-0010", "(11) 90000-0010", ""),
     ("Locadora Fictícia Veículos", "", "(11) 3000-0011", "", "contato@locadora.exemplo"),
     ("Sérgio Inventado Martins", "", "(11) 90000-0012", "", ""),
+    # Sem telefone (o campo é opcional)
+    ("Helena Sem Telefone Ramos", "", "", "", ""),
+    ("Oficina Modelo do Bairro", "", "", "", "contato@oficina.exemplo"),
 ]
 
 def gerar_cpf(base):
@@ -119,6 +123,10 @@ class Command(BaseCommand):
             help="Apaga TODAS as regravações (com anexos, documentos emitidos e os atendimentos que geraram) e gera as fictícias de novo.",
         )
         parser.add_argument(
+            "--refazer-consultas", action="store_true",
+            help="Apaga as consultas e vistorias cautelares FICTÍCIAS (e seus recebimentos) e gera de novo.",
+        )
+        parser.add_argument(
             "--refazer-financeiro", action="store_true",
             help="Apaga TODAS as despesas, fechamentos de mês e auditoria deles e gera os fictícios de novo.",
         )
@@ -187,6 +195,16 @@ class Command(BaseCommand):
             self.stdout.write(f"{despesas} despesas fictícias geradas (e 2 meses fechados).")
         else:
             self.stdout.write("Despesas já existem; nada foi alterado (use --refazer-financeiro para recriar).")
+
+        novas = gerar_categorias_novas(usuarios)
+        if novas:
+            self.stdout.write(f"{novas} despesas fictícias em categorias novas geradas.")
+
+        rapidos = gerar_consultas_e_vistorias(usuarios, refazer=options["refazer_consultas"])
+        if rapidos:
+            self.stdout.write(f"{rapidos} consultas e vistorias cautelares fictícias geradas (pagas e a receber, com devedores).")
+        else:
+            self.stdout.write("Consultas e vistorias já existem; nada foi alterado (use --refazer-consultas para recriar).")
 
         registros = gerar_registros_vip(usuarios, refazer=options["refazer_vip"])
         if registros:

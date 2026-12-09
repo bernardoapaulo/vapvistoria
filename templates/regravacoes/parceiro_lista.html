@@ -8,7 +8,7 @@
   <p class="campo__ajuda">Quem indica clientes para regravação (despachante, loja, oficina...). Aqui você vê quantas indicações cada um fez.</p>
 
   <form method="get" class="busca">
-    <input type="search" name="q" value="{{ termo }}" placeholder="Buscar por nome, empresa/profissão ou telefone" aria-label="Buscar parceiro">
+    <input type="search" name="q" value="{{ termo }}" placeholder="Buscar por nome, empresa/profissão, cidade ou telefone" aria-label="Buscar parceiro">
     <select name="situacao" aria-label="Situação">
       <option value="ativos" {% if situacao == "ativos" %}selected{% endif %}>Ativos</option>
       <option value="inativos" {% if situacao == "inativos" %}selected{% endif %}>Inativos</option>
@@ -20,12 +20,13 @@
   <div class="cartao tabela-wrap">
     {% if object_list %}
     <table class="responsiva">
-      <thead><tr><th>Nome</th><th>Empresa / profissão</th><th>Telefone</th><th class="numero">Clientes indicados</th><th class="numero">Regravações</th><th>Situação</th><th></th></tr></thead>
+      <thead><tr><th>Nome</th><th>Empresa / profissão</th><th>Cidade</th><th>Telefone</th><th class="numero">Clientes indicados</th><th class="numero">Regravações</th><th>Situação</th><th></th></tr></thead>
       <tbody>
         {% for p in object_list %}
         <tr>
           <td data-rotulo="Nome"><a href="{{ p.get_absolute_url }}"><strong>{{ p.nome }}</strong></a></td>
           <td data-rotulo="Empresa">{{ p.empresa_profissao|default:"—" }}</td>
+          <td data-rotulo="Cidade">{{ p.cidade|default:"—" }}</td>
           <td data-rotulo="Telefone">{{ p.telefone|default:"—" }}</td>
           <td data-rotulo="Clientes indicados" class="numero">{{ p.total_clientes }}</td>
           <td data-rotulo="Regravações" class="numero">{{ p.total_indicacoes }}</td>

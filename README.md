@@ -162,6 +162,11 @@ Duas etapas, ambas **locais** (sem OCR, IA nem serviços externos; dados reais n
    - **Desfazer:** restaure a cópia de `backups/` feita antes de gravar.
    - **Produção:** o comando recusa bancos que não sejam o SQLite local; só use `--banco-nao-local` num passo separado e aprovado, com backup do Neon.
 
+### Documentos e certificados antigos
+
+1. `python manage.py preparar_arquivos_antigos "<pasta de origem>" --pasta <pasta das planilhas>` cria **só no computador**, em `importacao_local/arquivos_prontos/`, cópias comprimidas por aluno, junta num PDF os vários arquivos de um mesmo campo e converte certificados `.pptx` (precisa do LibreOffice). Arquivo sem tipo reconhecido pelo nome fica de fora e é listado em `ficaram_de_fora.csv`. A pasta é recriada a cada execução; **confira antes de enviar**.
+2. `python manage.py anexar_arquivos_antigos --pasta <pasta das planilhas>` simula; com `--gravar` anexa. Nunca substitui arquivo existente, então pode ser repetido. Para o site: `--banco-nao-local`, `DATABASE_URL` do banco online e `FOTOS_STORAGE=s3` (o comando recusa combinações que deixariam o arquivo no lugar errado).
+
 ## Armazenamento de arquivos no Cloudflare R2
 
 Todos os arquivos enviados (fotos do Vip, anexos de Regravações, certificados e documentos dos alunos, comprovantes) usam a mesma configuração (`vip_preparacao/armazenamento.py`): pastas locais por padrão, ou um bucket **privado** no R2 com `FOTOS_STORAGE=s3`. Os arquivos continuam saindo só pelas telas com login (não há link público).

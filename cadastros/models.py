@@ -33,7 +33,7 @@ class Cliente(models.Model):
         "CPF/CNPJ", max_length=18, blank=True, validators=[validar_cpf_cnpj],
         help_text="Opcional. Pode digitar com ou sem pontos e traços.",
     )
-    telefone = models.CharField("telefone", max_length=20)
+    telefone = models.CharField("telefone", max_length=20, blank=True)
     whatsapp = models.CharField("WhatsApp", max_length=20, blank=True)
     email = models.EmailField("e-mail", blank=True)
     observacoes = models.TextField("observações", blank=True)
@@ -300,16 +300,16 @@ class Veiculo(models.Model):
         "placa", max_length=8, unique=True, validators=[validar_placa],
         error_messages={"unique": "Já existe um veículo cadastrado com esta placa."},
     )
-    marca = models.CharField("marca", max_length=60)
-    modelo = models.CharField("modelo", max_length=80)
+    marca = models.CharField("marca", max_length=60, blank=True)
+    modelo = models.CharField("modelo", max_length=80, blank=True)
     ano = models.PositiveSmallIntegerField(
-        "ano",
+        "ano", null=True, blank=True,
         validators=[
             MinValueValidator(1950, "Informe um ano a partir de 1950."),
             MaxValueValidator(date.today().year + 1, "O ano não pode estar tão no futuro."),
         ],
     )
-    cor = models.CharField("cor", max_length=30)
+    cor = models.CharField("cor", max_length=30, blank=True)
     chassi = models.CharField("chassi", max_length=17, blank=True)
     proprietario = models.ForeignKey(
         Cliente, verbose_name="proprietário", on_delete=models.PROTECT,
@@ -323,7 +323,7 @@ class Veiculo(models.Model):
         ordering = ["placa"]
 
     def __str__(self):
-        return f"{self.placa} - {self.marca} {self.modelo}"
+        return f"{self.placa} - {self.marca} {self.modelo}".strip(" -") if (self.marca or self.modelo) else self.placa
 
     def get_absolute_url(self):
         return reverse("veiculo_detalhe", args=[self.pk])

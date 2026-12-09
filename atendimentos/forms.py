@@ -41,10 +41,11 @@ class AtendimentoForm(forms.ModelForm):
         model = Atendimento
         fields = [
             "cliente", "tipo_servico", "veiculo", "aluno", "data_atendimento", "status",
-            "valor_cobrado", "desconto", "observacoes",
+            "valor_cobrado", "desconto", "previsao_pagamento", "observacoes",
         ]
         widgets = {
             "data_atendimento": _DataInput(),
+            "previsao_pagamento": _DataInput(),
             "observacoes": forms.Textarea(attrs={"rows": 3}),
         }
         error_messages = {
