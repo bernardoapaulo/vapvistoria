@@ -13,6 +13,22 @@
     VapForm.rascunho(formulario, { chave: "rapido_rascunho_" + location.pathname, links: "[data-novo-cliente]",
                                    parametros: /[?&]cliente=/, ignorar: ["cliente", "token", "csrfmiddlewaretoken"], eventos: [] });
 
+    // Placa já cadastrada: preenche marca e modelo (só se estiverem em branco; nada é sobrescrito)
+    var placa = campo("placa"), marca = campo("marca"), modelo = campo("modelo");
+    function buscarVeiculo() {
+      var texto = (placa.value || "").replace(/[^A-Za-z0-9]/g, "");
+      if (texto.length < 7 || !formulario.dataset.urlVeiculo) return;
+      fetch(formulario.dataset.urlVeiculo + "?placa=" + encodeURIComponent(texto), { credentials: "same-origin" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d || !d.encontrado) return;
+          if (!marca.value) marca.value = d.marca || "";
+          if (!modelo.value) modelo.value = d.modelo || "";
+        }).catch(function () {});
+    }
+    placa.addEventListener("change", buscarVeiculo);
+    placa.addEventListener("blur", buscarVeiculo);
+
     var servico = campo("servico"), valor = campo("valor");
     function preencherValor() {
       var op = servico.options[servico.selectedIndex];

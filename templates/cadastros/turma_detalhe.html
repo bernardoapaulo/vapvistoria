@@ -25,7 +25,10 @@
   <div class="cartao">
     <h2>Dados da turma</h2>
     <dl class="detalhes">
-      <div><dt>Curso</dt><dd>{{ object.curso_nome|default:"—" }}</dd></div>
+      <div><dt>Curso</dt><dd>{{ object.curso_nome|default:"—" }}{% if object.tipo_curso %} · {{ object.get_tipo_curso_display }}{% endif %}</dd></div>
+      <div><dt>Dias do curso</dt><dd>{{ datas_texto|default:"—" }}</dd></div>
+      <div><dt>Horário das aulas</dt><dd>{{ object.horario_aulas|default:"—" }}</dd></div>
+      <div><dt>Horário das provas</dt><dd>{{ object.horario_provas|default:"—" }}</dd></div>
       <div><dt>Início</dt><dd>{{ object.data_inicio|date:"d/m/Y" }}{% if object.datas_aproximadas %} (aproximada){% endif %}</dd></div>
       <div><dt>Término</dt><dd>{{ object.data_termino|date:"d/m/Y"|default:"—" }}</dd></div>
       <div><dt>Dias e horário</dt><dd>{{ object.dias_horario|default:"—" }}</dd></div>
@@ -42,21 +45,70 @@
     {% if object.observacoes %}<h2>Observações</h2><p>{{ object.observacoes|linebreaksbr }}</p>{% endif %}
   </div>
 
+  {% if pode_emitir %}
+  <div class="cartao">
+    <h2>Listas em PDF</h2>
+    <p class="campo__ajuda">Os PDFs são gerados na hora, trazem dados pessoais e só o Administrador emite. Cada emissão fica registrada (quem e quando), sem CPF nem identidade. Alunos cancelados não entram.</p>
+    <div class="grade-acoes-pdf">
+      <form method="get" action="{% url 'turma_lista_presenca' object.pk %}" target="_blank" class="form-linha">
+        {% if dias_do_curso|length > 1 %}
+        <div class="campo"><label for="id_dia_presenca">Dia da lista de presença</label>
+          <select id="id_dia_presenca" name="dia">{% for valor, rotulo in dias_do_curso %}<option value="{{ valor }}">{{ rotulo }}</option>{% endfor %}</select></div>
+        {% endif %}
+        <button type="submit" class="btn">Lista de presença</button>
+      </form>
+      <form method="get" action="{% url 'turma_oficio_aprovados' object.pk %}" target="_blank" class="form-linha">
+        <div class="campo"><label for="id_data_oficio">Data do ofício</label>
+          <input type="date" id="id_data_oficio" name="data" value="{{ hoje }}"></div>
+        <button type="submit" class="btn btn--secundario"{% if not aprovados %} disabled aria-describedby="ajuda-aprovados"{% endif %}>Lista de aprovados</button>
+        {% if not aprovados %}<span id="ajuda-aprovados" class="campo__ajuda">Marque ao menos um aluno como Aprovado.</span>{% endif %}
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
   <div class="cartao">
     <h2>Alunos da turma ({{ total_alunos }})</h2>
+    <form method="get" class="form-linha nao-imprimir" aria-label="Filtrar alunos da turma">
+      <div class="campo"><label for="f_situacao">Situação</label>
+        <select id="f_situacao" name="situacao"><option value="">Todas</option>
+          {% for valor, rotulo in situacoes %}<option value="{{ valor }}"{% if f_situacao == valor %} selected{% endif %}>{{ rotulo }}</option>{% endfor %}</select></div>
+      {% if pode_comprovante %}
+      <div class="campo"><label for="f_comprovante">Comprovante</label>
+        <select id="f_comprovante" name="comprovante"><option value="">Todos</option>
+          <option value="anexado"{% if f_comprovante == "anexado" %} selected{% endif %}>Anexado</option>
+          <option value="pendente"{% if f_comprovante == "pendente" %} selected{% endif %}>Pendente</option></select></div>
+      {% endif %}
+      <button type="submit" class="btn btn--secundario">Filtrar</button>
+      {% if f_situacao or f_comprovante %}<a class="btn btn--secundario" href="{{ object.get_absolute_url }}">Limpar</a>{% endif %}
+    </form>
+    {% if f_situacao or f_comprovante %}<p class="campo__ajuda">Mostrando {{ total_filtrado }} de {{ total_alunos }} aluno{{ total_alunos|pluralize }}.</p>{% endif %}
     {% if alunos %}
     <div class="tabela-wrap">
     <table class="responsiva">
-      <thead><tr><th>Aluno</th><th>Celular</th><th>Certificado</th>{% if pode_mover %}<th>Mover para outra turma</th>{% endif %}</tr></thead>
+      <thead><tr><th>Aluno</th><th>Situação</th><th>Empresa</th><th>Celular</th>{% if pode_comprovante %}<th>Comprovante</th>{% endif %}<th>Certificado</th>{% if pode_mover %}<th>Mover para outra turma</th>{% endif %}</tr></thead>
       <tbody>
         {% for a in alunos %}
         <tr>
           <td data-rotulo="Aluno"><a href="{{ a.get_absolute_url }}"><strong>{{ a.nome }}</strong></a></td>
+          <td data-rotulo="Situação"><span class="etiqueta etiqueta--sit-{{ a.situacao }}">{{ a.get_situacao_display }}</span></td>
+          <td data-rotulo="Empresa">{{ a.empresa|default:"—" }}</td>
           <td data-rotulo="Celular">{{ a.celular|default:"—" }}</td>
+          {% if pode_comprovante %}
+          <td data-rotulo="Comprovante">
+            {% if a.tem_comprovante %}<span class="etiqueta etiqueta--ativo">Anexado</span>
+            {% else %}<span class="etiqueta etiqueta--pendente">Pendente</span>
+              <a class="btn btn--secundario btn--pequeno" href="{% url 'aluno_comprovante_anexar' a.pk %}">Anexar</a>{% endif %}
+          </td>
+          {% endif %}
           <td data-rotulo="Certificado">
             {% if a.certificado %}
               <span class="etiqueta etiqueta--ativo">Anexado</span>
-              {% if pode_baixar %}<a class="btn btn--secundario btn--pequeno" href="{% url 'aluno_certificado_baixar' a.pk %}">Baixar certificado</a>{% endif %}
+              {% if pode_baixar %}
+                {% if a.bloqueio_certificado %}<button type="button" class="btn btn--secundario btn--pequeno" disabled aria-describedby="bloq-{{ a.pk }}">Baixar certificado</button>
+                  <span id="bloq-{{ a.pk }}" class="campo__ajuda">{{ a.bloqueio_certificado }}</span>
+                {% else %}<a class="btn btn--secundario btn--pequeno" href="{% url 'aluno_certificado_baixar' a.pk %}">Baixar certificado</a>{% endif %}
+              {% endif %}
             {% else %}
               <span class="etiqueta etiqueta--pendente">Certificado ainda não anexado</span>
               {% if pode_anexar %}<a class="btn btn--secundario btn--pequeno" href="{% url 'aluno_certificado_anexar' a.pk %}">Anexar</a>{% endif %}

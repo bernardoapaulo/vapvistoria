@@ -18,7 +18,7 @@ from . import permissoes
 # nome do módulo -> prefixos de URL que pertencem a ele (tudo sob o prefixo: telas, JSON, CSV, downloads...)
 MODULOS = {
     "clientes": ("/clientes/",),
-    "alunos": ("/alunos/",),
+    "cursos": ("/cursos/", "/alunos/"),     # a aba "Alunos" virou "Cursos" (o endereço antigo só redireciona)
     "veiculos": ("/veiculos/",),            # cadastro de veículos (a aba "Veículos" virou "Repasse Serviços")
     "repasse": ("/repasse-servicos/",),
     "servicos": ("/servicos/",),

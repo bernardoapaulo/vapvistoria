@@ -191,3 +191,14 @@ def gerar_regravacoes(usuarios, refazer=False):
                 emissao.emitir(r, DocumentoEmitido.Tipo.RECIBO, admin)
         criadas += 1
     return criadas
+
+
+def marcar_pendentes(usuarios=None):
+    """Deixa 2 regravações ainda não concluídas como Pendentes (aguardando documento ou pagamento). Idempotente."""
+    if RegistroRegravacao.objects.filter(pendente=True).exists():
+        return 0
+    candidatos = (RegistroRegravacao.objects.filter(cancelada=False, data_concluida__isnull=True)
+                  .order_by("-id")[:2])
+    ids = [r.pk for r in candidatos]
+    RegistroRegravacao.objects.filter(pk__in=ids).update(pendente=True)
+    return len(ids)

@@ -5,6 +5,7 @@
 
 /* Status da regravação (sempre com texto) */
 .etiqueta--reg-solicitada { background: var(--cor-status-solicitado-fundo); color: var(--cor-status-solicitado); }
+.etiqueta--reg-pendente { background: var(--cor-atraso-fundo); color: var(--cor-atraso); }
 .etiqueta--reg-agendada { background: var(--cor-status-agendado-fundo); color: var(--cor-status-agendado); }
 .etiqueta--reg-concluida { background: var(--cor-status-concluido-fundo); color: var(--cor-status-concluido); }
 .etiqueta--reg-cancelada { background: var(--cor-status-cancelado-fundo); color: var(--cor-status-cancelado); }

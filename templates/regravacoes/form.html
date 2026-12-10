@@ -71,6 +71,11 @@
         <div class="campo__ajuda">Marque um ou os dois. Define quais autorizações são exigidas e o texto dos documentos.</div>
         {% for erro in form.servico_motor.errors %}<div class="campo__erro">{{ erro }}</div>{% endfor %}
       </fieldset>
+      <div class="campo campo--larga campo--check{% if form.pendente.errors %} campo--com-erro{% endif %}">
+        {{ form.pendente }} <label for="{{ form.pendente.id_for_label }}">{{ form.pendente.label }}: aguardando documento, pagamento ou confirmação</label>
+        <div class="campo__ajuda">Enquanto estiver Pendente a regravação não pode ser concluída nem vai ao Financeiro.</div>
+        {% for erro in form.pendente.errors %}<div class="campo__erro">{{ erro }}</div>{% endfor %}
+      </div>
       {% include "vip_preparacao/campo.html" with campo=form.data_agendada %}
       {% include "vip_preparacao/campo.html" with campo=form.data_concluida ajuda="Com a data e o técnico, a regravação passa a Concluída." %}
       {% include "vip_preparacao/campo.html" with campo=form.valor ajuda=pode_alterar_valor|yesno:"Digite o valor combinado.,Só o Administrador define o valor." %}

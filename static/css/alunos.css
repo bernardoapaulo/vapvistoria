@@ -28,3 +28,13 @@
 .form-linha select { min-width: 180px; }
 .lista-simples { margin: var(--esp-xs) 0 0; padding-left: 1.2rem; color: var(--cor-texto-suave); font-size: var(--texto-sm); }
 .aluno-form-aviso { margin-bottom: var(--esp-md); }
+
+/* Situação do aluno na turma (sempre com o texto; a cor só reforça) */
+.etiqueta--sit-inscrito { background: var(--cor-status-solicitado-fundo); color: var(--cor-status-solicitado); }
+.etiqueta--sit-aprovado { background: var(--cor-status-concluido-fundo); color: var(--cor-status-concluido); }
+.etiqueta--sit-reprovado { background: var(--cor-atraso-fundo); color: var(--cor-atraso); }
+.etiqueta--sit-ausente { background: var(--cor-status-em_andamento-fundo); color: var(--cor-status-em_andamento); }
+.etiqueta--sit-cancelado { background: var(--cor-status-cancelado-fundo); color: var(--cor-status-cancelado); text-decoration: line-through; }
+
+/* Emissão das listas em PDF da turma */
+.grade-acoes-pdf { display: flex; flex-wrap: wrap; gap: var(--esp-lg); align-items: flex-end; }

@@ -11,7 +11,7 @@
   <form method="get" class="cartao filtros">
     <div class="filtros__grade">
       <div class="campo"><label for="f-q">Busca</label>
-        <input id="f-q" type="search" name="q" value="{{ f.q }}" placeholder="Placa ou cliente"></div>
+        <input id="f-q" type="search" name="q" value="{{ f.q }}" placeholder="Placa, marca, modelo ou cliente"></div>
       <div class="campo"><label for="f-pagamento">Pagamento</label>
         <select id="f-pagamento" name="pagamento">
           <option value="">Todos</option>
@@ -34,12 +34,13 @@
   <div class="cartao tabela-wrap">
     {% if object_list %}
     <table class="responsiva">
-      <thead><tr><th>Data</th><th>Placa</th><th>Cliente</th><th>Serviço</th><th class="numero">Valor</th><th>Pagamento</th><th>Previsão</th><th></th></tr></thead>
+      <thead><tr><th>Data</th><th>Placa</th><th>Marca / Modelo</th><th>Cliente</th><th>Serviço</th><th class="numero">Valor</th><th>Pagamento</th><th>Previsão</th><th></th></tr></thead>
       <tbody>
         {% for a in object_list %}
         <tr>
           <td data-rotulo="Data">{{ a.data_atendimento|date:"d/m/Y" }}</td>
           <td data-rotulo="Placa"><span class="placa">{{ a.veiculo.placa }}</span></td>
+          <td data-rotulo="Marca / Modelo">{{ a.veiculo.marca }} {{ a.veiculo.modelo }}{% if not a.veiculo.marca and not a.veiculo.modelo %}—{% endif %}</td>
           <td data-rotulo="Cliente"><strong>{{ a.pessoa_nome }}</strong></td>
           <td data-rotulo="Serviço">{{ a.tipo_servico.nome }}</td>
           <td data-rotulo="Valor" class="numero">{{ a.valor_final|moeda }}</td>

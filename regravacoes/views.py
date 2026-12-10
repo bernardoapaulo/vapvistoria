@@ -50,9 +50,11 @@ def filtro_status(status):
     """Mesma regra de RegistroRegravacao.status, escrita como consulta (o status é calculado, não gravado)."""
     if status == Status.CANCELADA:
         return Q(cancelada=True)
+    if status == Status.PENDENTE:
+        return Q(cancelada=False, pendente=True)
     if status == Status.CONCLUIDA:
-        return _concluida_q()
-    nao_cancelada_nem_concluida = Q(cancelada=False) & ~_concluida_q()
+        return _concluida_q() & Q(pendente=False)
+    nao_cancelada_nem_concluida = Q(cancelada=False, pendente=False) & ~_concluida_q()
     if status == Status.AGENDADA:
         return nao_cancelada_nem_concluida & Q(data_agendada__isnull=False)
     if status == Status.SOLICITADA:

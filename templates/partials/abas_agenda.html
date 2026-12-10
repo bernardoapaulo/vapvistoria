@@ -3,5 +3,6 @@
   <a href="{% url 'agenda_calendario' %}" class="{% if aba == 'calendario' %}ativo{% endif %}">Calendário</a>
   <a href="{% url 'agendamento_lista' %}" class="{% if aba == 'lista' %}ativo{% endif %}">Lista</a>
   <a href="{% url 'agenda_pendencias' %}" class="{% if aba == 'pendencias' %}ativo{% endif %}">Pendências</a>
+  {% if perms.agenda.view_tagagenda %}<a href="{% url 'agenda_tags' %}" class="{% if aba == 'tags' %}ativo{% endif %}">Tags</a>{% endif %}
   {% if perms.agenda.change_horariofuncionamento %}<a href="{% url 'agenda_horario' %}" class="{% if aba == 'horario' %}ativo{% endif %}">Horário de funcionamento</a>{% endif %}
 </nav>

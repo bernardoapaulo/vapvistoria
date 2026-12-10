@@ -4,23 +4,97 @@
 {% block conteudo %}
   <div class="cabecalho-pagina">
     <h1>Agenda</h1>
-    {% if perms.agenda.add_agendamento %}<a class="btn" href="{% url 'agendamento_novo' %}">Novo agendamento</a>{% endif %}
+    <div class="cabecalho-pagina__acoes">
+      {% if perms.agenda.add_eventoagenda %}<button type="button" class="btn" id="novo-compromisso">Novo compromisso</button>{% endif %}
+      {% if perms.agenda.add_agendamento %}<a class="btn btn--secundario" href="{% url 'agendamento_novo' %}">Novo agendamento</a>{% endif %}
+      {% if perms.agenda.view_eventoagenda %}
+        <a class="btn btn--secundario" id="pdf-dia" href="{% url 'agenda_pdf' %}" target="_blank" rel="noopener">PDF do dia</a>
+        <a class="btn btn--secundario" id="pdf-semana" href="{% url 'agenda_pdf' %}?modo=semana" target="_blank" rel="noopener">PDF da semana</a>
+      {% endif %}
+    </div>
   </div>
   {% include "partials/abas_agenda.html" with aba="calendario" %}
 
   <div class="cartao">
-    {# O JavaScript monta o calendário aqui; os eventos vêm de data-eventos (só serviço, cliente e horário) #}
-    <div id="calendario" data-eventos="{% url 'agenda_eventos' %}"></div>
+    <div class="filtros-agenda" role="search">
+      <div class="campo filtros-agenda__busca">
+        <label for="busca-agenda">Buscar na agenda</label>
+        <input type="search" id="busca-agenda" placeholder="Título, local, cliente ou placa" autocomplete="off">
+      </div>
+    </div>
+    <ul class="legenda-tags" id="legenda-tags" aria-label="Filtrar por tag">
+      {% for tag in tags %}
+        <li><button type="button" class="tag tag--{{ tag.cor }} tag-botao" data-tag="{{ tag.pk }}" aria-pressed="true">{{ tag.nome }}</button></li>
+      {% endfor %}
+    </ul>
+    <p class="campo__ajuda" id="ajuda-tags">Clique numa tag para mostrar ou esconder os eventos dela.</p>
+    <p class="campo__ajuda" id="estado-agenda" role="status" aria-live="polite"></p>
+
+    {# O JavaScript monta o calendário aqui; os eventos vêm do servidor (título, horário, tags e local) #}
+    <div id="calendario" data-eventos="{% url 'agenda_eventos' %}" data-url-mover="{% url 'agenda_compromisso_mover' %}"
+         data-url-salvar="{% url 'agenda_compromisso_salvar' %}" data-url-excluir="{% url 'agenda_compromisso_excluir' %}"
+         data-url-clientes="{% url 'agenda_clientes' %}" data-url-pdf="{% url 'agenda_pdf' %}"
+         data-pode-criar="{{ perms.agenda.add_eventoagenda|yesno:'1,0' }}" data-pode-editar="{{ perms.agenda.change_eventoagenda|yesno:'1,0' }}"
+         data-pode-excluir="{{ perms.agenda.delete_eventoagenda|yesno:'1,0' }}"></div>
     <ul class="legenda">
       <li><span class="legenda__cor legenda__cor--agendado"></span>Agendado</li>
       <li><span class="legenda__cor legenda__cor--confirmado"></span>Confirmado</li>
       <li><span class="legenda__cor legenda__cor--em_andamento"></span>Em andamento</li>
       <li><span class="legenda__cor legenda__cor--concluido"></span>Concluído</li>
-      <li><span class="legenda__cor legenda__cor--cancelado"></span>Cancelado</li>
+      <li><span class="legenda__cor legenda__cor--cancelado"></span>Cancelado (riscado)</li>
       <li><span class="legenda__cor legenda__cor--nao_compareceu"></span>Não compareceu</li>
       <li><span class="legenda__cor legenda__cor--remarcado"></span>Remarcado</li>
     </ul>
+    <p class="campo__ajuda">Eventos com borda tracejada vêm de outros módulos (atendimentos, cursos, regravações, VIP, cobranças): para alterar, abra o registro de origem.</p>
   </div>
+
+  {% if perms.agenda.view_eventoagenda %}
+  <dialog class="janela-evento" id="janela-evento" aria-labelledby="janela-titulo">
+    <form id="form-evento" novalidate>
+      {% csrf_token %}
+      <h2 id="janela-titulo">Novo compromisso</h2>
+      <input type="hidden" name="pk" id="ev-pk">
+      <fieldset id="ev-campos" class="sem-borda">
+        <div class="campo"><label for="ev-titulo">Título</label><input type="text" name="titulo" id="ev-titulo" maxlength="120" required></div>
+        <fieldset class="janela-evento__tags" id="ev-tags">
+          <legend>Tags</legend>
+          {% for tag in tags %}
+            <label class="escolha-tag"><input type="checkbox" name="tags" value="{{ tag.pk }}"> <span class="tag tag--{{ tag.cor }}">{{ tag.nome }}</span></label>
+          {% endfor %}
+        </fieldset>
+        <div class="campo campo--check"><input type="checkbox" name="dia_inteiro" id="ev-dia-inteiro" value="on"> <label for="ev-dia-inteiro">Dia inteiro</label></div>
+        <div class="campo"><label for="ev-data-inicio">Data de início</label><input type="date" name="data_inicio" id="ev-data-inicio" required></div>
+        <div class="campo" data-so-horario><label for="ev-hora-inicio">Hora de início</label><input type="time" name="hora_inicio" id="ev-hora-inicio"></div>
+        <div class="campo"><label for="ev-data-fim">Data de fim</label><input type="date" name="data_fim" id="ev-data-fim"></div>
+        <div class="campo" data-so-horario><label for="ev-hora-fim">Hora de fim</label><input type="time" name="hora_fim" id="ev-hora-fim"></div>
+        <div class="campo"><label for="ev-situacao">Situação</label>
+          <select name="situacao" id="ev-situacao">{% for valor, rotulo in situacoes %}<option value="{{ valor }}">{{ rotulo }}</option>{% endfor %}</select></div>
+        <div class="campo"><label for="ev-local">Local</label><input type="text" name="local" id="ev-local" maxlength="120"></div>
+        <div class="campo"><label for="ev-cliente-texto">Cliente (opcional)</label>
+          <input type="text" id="ev-cliente-texto" list="ev-clientes" autocomplete="off" placeholder="Digite 2 letras do nome">
+          <datalist id="ev-clientes"></datalist><input type="hidden" name="cliente" id="ev-cliente"></div>
+        <div class="campo"><label for="ev-placa">Placa (opcional)</label><input type="text" name="placa" id="ev-placa" maxlength="8"></div>
+        <div class="campo"><label for="ev-observacao">Observação</label><textarea name="observacao" id="ev-observacao" rows="3"></textarea></div>
+      </fieldset>
+      <p class="janela-evento__aviso" id="ev-aviso" role="status" hidden></p>
+      <p class="janela-evento__erro" id="ev-erro" role="alert" hidden></p>
+      <div class="janela-evento__acoes">
+        <div>
+          <button type="submit" class="btn" id="ev-salvar">Salvar</button>
+          <button type="button" class="btn btn--secundario" id="ev-cancelar">Fechar</button>
+        </div>
+        {% if perms.agenda.delete_eventoagenda %}
+          <div>
+            <button type="button" class="btn btn--perigo" id="ev-excluir" hidden>Excluir</button>
+            <span id="ev-confirma" hidden>Excluir este compromisso?
+              <button type="button" class="btn btn--perigo" id="ev-excluir-sim">Sim, excluir</button>
+              <button type="button" class="btn btn--secundario" id="ev-excluir-nao">Não</button></span>
+          </div>
+        {% endif %}
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
 {% endblock %}
 {% block scripts %}
   {# FullCalendar 6.1.15 (licença MIT), cópia local em static/vendor #}

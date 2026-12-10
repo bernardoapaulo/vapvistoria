@@ -9,9 +9,11 @@ rotas_turmas = rotas_crud(
 ) + [
     path("<int:pk>/adicionar-aluno/", views_turmas.TurmaAlunoAdicionar.as_view(), name="turma_aluno_adicionar"),
     path("<int:pk>/mover-aluno/<int:aluno_pk>/", views_turmas.TurmaAlunoMover.as_view(), name="turma_aluno_mover"),
+    path("<int:pk>/lista-de-presenca/", views_turmas.TurmaListaPresenca.as_view(), name="turma_lista_presenca"),
+    path("<int:pk>/oficio-de-aprovados/", views_turmas.TurmaOficioAprovados.as_view(), name="turma_oficio_aprovados"),
 ]
 
-# Tudo sob /alunos/: o módulo "alunos" da central de acesso cobre Alunos, Turmas e certificados.
+# Tudo sob /cursos/: o módulo "cursos" da central de acesso cobre Turmas, Alunos, certificados, comprovantes e listas em PDF.
 urlpatterns = [
     path("turmas/", include(rotas_turmas)),
     path("exportar/", views.AlunoExportar.as_view(), name="aluno_exportar"),
@@ -23,4 +25,7 @@ urlpatterns = [
     path("<int:pk>/certificado/", views.CertificadoAnexar.as_view(), name="aluno_certificado_anexar"),
     path("<int:pk>/certificado/remover/", views.CertificadoRemover.as_view(), name="aluno_certificado_remover"),
     path("<int:pk>/certificado/baixar/", views.CertificadoBaixar.as_view(), name="aluno_certificado_baixar"),
+    path("<int:pk>/comprovante/", views.ComprovanteAnexar.as_view(), name="aluno_comprovante_anexar"),
+    path("<int:pk>/comprovante/remover/", views.ComprovanteRemover.as_view(), name="aluno_comprovante_remover"),
+    path("<int:pk>/comprovante/baixar/", views.ComprovanteBaixar.as_view(), name="aluno_comprovante_baixar"),
 ]

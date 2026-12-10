@@ -16,7 +16,7 @@ Cat = TipoServico.Categoria
 # Os testes dos módulos Atendimentos, Agenda, Dashboard e Financeiro exercitam as permissões do Funcionário nesses
 # módulos (que continuam no banco, mas hoje ficam OCULTOS por padrão). Eles rodam com o mapa de acesso liberado; a
 # restrição padrão tem testes próprios em contas/tests/test_acesso.py.
-ACESSO_TOTAL = {ADMINISTRADOR: "todos", FUNCIONARIO: ("inicio", "clientes", "alunos", "veiculos", "servicos", "atendimentos",
+ACESSO_TOTAL = {ADMINISTRADOR: "todos", FUNCIONARIO: ("inicio", "clientes", "cursos", "veiculos", "servicos", "atendimentos",
                                                      "agenda", "dashboard", "financeiro", "vip")}
 
 

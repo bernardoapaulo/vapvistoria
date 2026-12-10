@@ -60,6 +60,12 @@ class Origem(models.TextChoices):
     IMPORTADO = "importado", "Importado"
 
 
+class TipoCurso(models.TextChoices):
+    FORMACAO = "formacao", "Formação"
+    RECICLAGEM = "reciclagem", "Reciclagem"
+    AMBOS = "ambos", "Formação e Reciclagem"
+
+
 class Turma(models.Model):
     class Status(models.TextChoices):
         PLANEJADA = "planejada", "Planejada"
@@ -87,6 +93,13 @@ class Turma(models.Model):
     instrutor = models.CharField("instrutor", max_length=120, blank=True)
     local = models.CharField("local", max_length=150, blank=True)
     vagas = models.PositiveSmallIntegerField("número de vagas", null=True, blank=True)
+    # Cursos: o que vai nas listas em PDF (todos opcionais; turmas antigas continuam como estavam).
+    tipo_curso = models.CharField("tipo de curso", max_length=12, choices=TipoCurso.choices, blank=True)
+    datas_curso = models.CharField(
+        "datas do curso", max_length=200, blank=True,
+        help_text="Dias de aula, separados por vírgula (ex.: 26/11/2026, 27/11/2026). Em branco: do início ao término.")
+    horario_aulas = models.CharField("horário das aulas", max_length=40, blank=True, help_text="Ex.: 08:00 às 17:30.")
+    horario_provas = models.CharField("horário das provas", max_length=40, blank=True, help_text="Ex.: 17:40 às 18:30.")
     status = models.CharField("status", max_length=14, choices=Status.choices, default=Status.PLANEJADA)
     observacoes = models.TextField("observações", blank=True)
     provisoria = models.BooleanField("turma provisória", default=False, editable=False)
@@ -103,6 +116,7 @@ class Turma(models.Model):
         verbose_name = "turma"
         verbose_name_plural = "turmas"
         ordering = ["-data_inicio", "nome"]
+        permissions = [("emitir_documento_turma", "Pode emitir a lista de presença e a lista de aprovados em PDF")]
 
     def __str__(self):
         return self.nome
@@ -133,6 +147,13 @@ class Turma(models.Model):
 
 
 class Aluno(models.Model):
+    class Situacao(models.TextChoices):
+        INSCRITO = "inscrito", "Inscrito"
+        APROVADO = "aprovado", "Aprovado"
+        REPROVADO = "reprovado", "Reprovado"
+        AUSENTE = "ausente", "Ausente"
+        CANCELADO = "cancelado", "Cancelado"
+
     class Sexo(models.TextChoices):
         FEMININO = "F", "Feminino"
         MASCULINO = "M", "Masculino"
@@ -153,6 +174,10 @@ class Aluno(models.Model):
         error_messages={"unique": "Já existe um aluno cadastrado com este CPF."},
         help_text="Pode digitar com ou sem pontos e traço.",
     )
+    identidade = models.CharField("identidade (RG)", max_length=30, blank=True, help_text="Número do RG, como está no documento.")
+    identidade_orgao = models.CharField("órgão emissor/UF", max_length=20, blank=True, help_text="Ex.: SSP/ES.")
+    empresa = models.CharField("empresa em que trabalha", max_length=120, blank=True)
+    situacao = models.CharField("situação na turma", max_length=10, choices=Situacao.choices, default="inscrito")
     email = models.EmailField("e-mail", blank=True)
     data_nascimento = models.DateField("data de nascimento", null=True)
     sexo = models.CharField("sexo", max_length=1, choices=Sexo.choices, default="")
@@ -203,6 +228,7 @@ class Aluno(models.Model):
             ("anexar_certificado", "Pode anexar, trocar e remover certificados de alunos"),
             ("baixar_certificado", "Pode baixar certificados de alunos"),
             ("exportar_alunos", "Pode exportar a lista de alunos em CSV"),
+            ("anexar_comprovante", "Pode anexar, trocar, remover e baixar o comprovante de pagamento do aluno"),
         ]
 
     def __str__(self):
@@ -210,6 +236,19 @@ class Aluno(models.Model):
 
     def get_absolute_url(self):
         return reverse("aluno_detalhe", args=[self.pk])
+
+    @property
+    def ativo_na_turma(self):
+        return self.situacao != self.Situacao.CANCELADO
+
+    @property
+    def identidade_mascarada(self):
+        from .cursos import mascarar_identidade
+        return mascarar_identidade(self.identidade, self.identidade_orgao) if self.identidade else ""
+
+    @property
+    def tem_comprovante(self):
+        return hasattr(self, "comprovante")
 
     @property
     def cpf_mascarado(self):
@@ -292,6 +331,80 @@ class HistoricoCertificado(models.Model):
     class Meta:
         verbose_name = "histórico de certificado"
         verbose_name_plural = "históricos de certificados"
+        ordering = ["-data_hora", "-id"]
+
+
+class ComprovanteAluno(models.Model):
+    """Comprovante de pagamento do curso (PDF, JPG ou PNG). Só a view protegida entrega o arquivo (LGPD)."""
+    aluno = models.OneToOneField(Aluno, on_delete=models.CASCADE, related_name="comprovante")
+    arquivo = models.FileField("arquivo", upload_to="comprovantes/%Y/%m/", storage=armazenamento_fotos)
+    nome_original = models.CharField("nome do arquivo enviado", max_length=150, blank=True)
+    content_type = models.CharField(max_length=30)
+    tamanho = models.PositiveIntegerField(default=0)
+    enviado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    enviado_em = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        verbose_name = "comprovante de pagamento"
+        verbose_name_plural = "comprovantes de pagamento"
+
+    def __str__(self):
+        return f"Comprovante de {self.aluno}"
+
+    @property
+    def extensao(self):
+        return "pdf" if self.content_type == "application/pdf" else "jpg"
+
+
+@receiver(post_delete, sender=ComprovanteAluno)
+def apagar_arquivo_do_comprovante(sender, instance, **kwargs):
+    try:
+        if instance.arquivo:
+            instance.arquivo.storage.delete(instance.arquivo.name)
+    except Exception:
+        pass
+
+
+class HistoricoComprovante(models.Model):
+    class Acao(models.TextChoices):
+        ANEXADO = "anexado", "Anexado"
+        TROCADO = "trocado", "Trocado"
+        REMOVIDO = "removido", "Removido"
+        BAIXADO = "baixado", "Baixado"
+
+    aluno = models.ForeignKey(Aluno, on_delete=models.CASCADE, related_name="historico_comprovante")
+    acao = models.CharField("ação", max_length=10, choices=Acao.choices)
+    detalhe = models.CharField("detalhe", max_length=200, blank=True)
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name="usuário", null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="+")
+    data_hora = models.DateTimeField("data e hora", default=timezone.now)
+
+    class Meta:
+        verbose_name = "histórico de comprovante"
+        verbose_name_plural = "históricos de comprovantes"
+        ordering = ["-data_hora", "-id"]
+
+
+class EmissaoDocumento(models.Model):
+    """Quem emitiu qual documento da turma e quando. Nunca guarda CPF, identidade nem nomes de alunos."""
+    class Tipo(models.TextChoices):
+        PRESENCA = "presenca", "Lista de presença"
+        APROVADOS = "aprovados", "Lista de aprovados"
+
+    turma = models.ForeignKey(Turma, on_delete=models.CASCADE, related_name="emissoes")
+    tipo = models.CharField("documento", max_length=10, choices=Tipo.choices)
+    detalhe = models.CharField("detalhe", max_length=120, blank=True)
+    total_alunos = models.PositiveSmallIntegerField("alunos na lista", default=0)
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name="emitido por", null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="+")
+    data_hora = models.DateTimeField("data e hora", default=timezone.now)
+
+    class Meta:
+        verbose_name = "emissão de documento"
+        verbose_name_plural = "emissões de documentos"
         ordering = ["-data_hora", "-id"]
 
 

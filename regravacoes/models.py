@@ -100,6 +100,14 @@ class ConfiguracaoEmpresa(models.Model):
     rodape = models.CharField("texto do rodapé", max_length=200, blank=True)
     logo = models.BinaryField("logo", null=True, blank=True, editable=False)
     logo_tipo = models.CharField(max_length=20, blank=True, editable=False)
+    # Cursos (lista de presença e ofício de aprovados): o instrutor que assina e o texto do ofício.
+    instrutor_nome = models.CharField("instrutor padrão (nome)", max_length=150, blank=True)
+    instrutor_cargo = models.CharField("instrutor padrão (cargo)", max_length=100, blank=True, default="Instrutor")
+    texto_resolucao = models.CharField(
+        "resolução citada no ofício", max_length=80, blank=True, default="Resolução 65/2022")
+    texto_oficio = models.TextField(
+        "texto do ofício de aprovados", blank=True,
+        help_text="Em branco usa o texto padrão. Trechos automáticos: {resolucao}, {curso}, {dias}, {horario_aulas}, {horario_provas}.")
     responsavel_recibo_nome = models.CharField("responsável que assina o recibo", max_length=150, blank=True)
     responsavel_recibo_funcao = models.CharField("função do responsável", max_length=100, blank=True)
     servico_motor = models.ForeignKey(
@@ -131,6 +139,15 @@ class ConfiguracaoEmpresa(models.Model):
                 faltam.append(rotulo)
         return faltam
 
+    def faltando_para_cursos(self):
+        """O que falta na aba Empresa para emitir a lista de presença e o ofício de aprovados."""
+        faltam = []
+        for campo, rotulo in (("razao_social", "razão social"), ("cnpj", "CNPJ"), ("endereco", "endereço"),
+                              ("instrutor_nome", "nome do instrutor padrão")):
+            if not getattr(self, campo):
+                faltam.append(rotulo)
+        return faltam
+
     def servico_para(self, motor, chassi):
         if motor and chassi:
             return self.servico_motor_chassi
@@ -145,6 +162,7 @@ class RegistroRegravacao(Auditavel):
 
     class Status(models.TextChoices):
         SOLICITADA = "solicitada", "Solicitada"
+        PENDENTE = "pendente", "Pendente"      # aguardando documento, pagamento ou confirmação: ainda não é finalizada
         AGENDADA = "agendada", "Agendada"
         CONCLUIDA = "concluida", "Concluída"
         CANCELADA = "cancelada", "Cancelada"
@@ -181,6 +199,9 @@ class RegistroRegravacao(Auditavel):
         related_name="registros")
     observacao = models.TextField("observação", blank=True)
 
+    pendente = models.BooleanField(
+        "pendente", default=False,
+        help_text="Aguardando documento, pagamento ou confirmação. Não é finalizada nem vai ao Financeiro.")
     cancelada = models.BooleanField("cancelada", default=False)
     motivo_cancelamento = models.CharField("motivo do cancelamento", max_length=200, blank=True)
     # Atendimento (e, por ele, o Recebimento) gerado quando está concluída E recebida. Fica ligado mesmo se reaberta.
@@ -221,9 +242,14 @@ class RegistroRegravacao(Auditavel):
 
     @property
     def status(self):
-        """Calculado: Cancelada > Concluída (data e técnico) > Agendada (data agendada) > Solicitada."""
+        """Calculado: Cancelada > Pendente (marcada) > Concluída (data e técnico) > Agendada (data agendada) > Solicitada.
+
+        Pendente vem antes de Concluída de propósito: enquanto estiver marcada, a regravação não é finalizada
+        (não vai ao Financeiro nem gera PDF de conclusão)."""
         if self.cancelada:
             return self.Status.CANCELADA
+        if self.pendente:
+            return self.Status.PENDENTE
         if self.data_concluida and self.tecnico_id:
             return self.Status.CONCLUIDA
         if self.data_agendada:
@@ -278,6 +304,8 @@ class RegistroRegravacao(Auditavel):
         erros = {}
         self.placa = normalizar_placa(self.placa)
         self.chassi = (self.chassi or "").strip().upper()
+        if self.pendente and self.data_concluida and self.tecnico_id:
+            erros["pendente"] = "Uma regravação Pendente não pode ser concluída. Desmarque Pendente para concluir."
         if not (self.servico_motor or self.servico_chassi):
             erros["servico_motor"] = "Marque pelo menos um serviço: regravação de motor e/ou de chassi."
         if self.cor == Cor.OUTRA and not (self.cor_outra or "").strip():

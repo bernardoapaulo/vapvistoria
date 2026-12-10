@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block conteudo %}
+  <h1>{{ titulo }}</h1>
+  {% include "partials/abas_agenda.html" with aba="tags" %}
+  <form method="post" class="cartao" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="erro-geral">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="campo{% if form.nome.errors %} campo--com-erro{% endif %}">
+      {{ form.nome.label_tag }} {{ form.nome }}
+      {% for erro in form.nome.errors %}<div class="campo__erro">{{ erro }}</div>{% endfor %}
+    </div>
+    <fieldset class="sem-borda campo">
+      <legend>Cor</legend>
+      <div class="paleta">
+        {% for opcao in form.cor %}
+          <label>{{ opcao.tag }} <span class="tag tag--{{ opcao.data.value }}">{{ opcao.choice_label }}</span></label>
+        {% endfor %}
+      </div>
+      <div class="campo__ajuda">Todas as cores da paleta têm contraste adequado para leitura; o nome da tag aparece sempre junto.</div>
+      {% for erro in form.cor.errors %}<div class="campo__erro">{{ erro }}</div>{% endfor %}
+    </fieldset>
+    <div class="acoes">
+      <button type="submit" class="btn">Salvar</button>
+      <a class="btn btn--secundario" href="{% url 'agenda_tags' %}">Cancelar</a>
+    </div>
+  </form>
+{% endblock %}

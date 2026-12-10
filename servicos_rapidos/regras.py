@@ -8,6 +8,7 @@ from django.db import transaction
 
 from atendimentos import historico
 from atendimentos.models import Atendimento
+from cadastros import textos
 from cadastros.models import Veiculo
 from cadastros.validators import normalizar_placa
 from dashboard.services import SALDO
@@ -31,20 +32,33 @@ def a_receber_do_modulo(modulo, cliente=None):
     return qs.filter(cliente=cliente) if cliente else qs
 
 
-def _veiculo(placa, cliente):
-    """O veículo da placa (de qualquer cliente) ou um novo, só com a placa: marca e modelo são opcionais aqui."""
+def _veiculo(placa, cliente, marca="", modelo=""):
+    """O veículo da placa (de qualquer cliente) ou um novo. Marca e modelo são opcionais: o que for digitado é
+    padronizado (sem duplicar "Fiat" e "FIAT") e gravado no veículo; em branco, o que o veículo já tem é mantido."""
     placa = normalizar_placa(placa)
-    return Veiculo.objects.filter(placa=placa).first() or Veiculo.objects.create(placa=placa, proprietario=cliente)
+    marca = textos.canonico(Veiculo, "marca", marca, padronizar=textos.padronizar_veiculo)
+    modelo = textos.canonico(Veiculo, "modelo", modelo, padronizar=textos.padronizar_veiculo)
+    veiculo = Veiculo.objects.filter(placa=placa).first()
+    if veiculo is None:
+        return Veiculo.objects.create(placa=placa, proprietario=cliente, marca=marca, modelo=modelo)
+    mudou = []
+    for campo, novo in (("marca", marca), ("modelo", modelo)):
+        if novo and getattr(veiculo, campo) != novo:
+            setattr(veiculo, campo, novo)
+            mudou.append(campo)
+    if mudou:
+        veiculo.save(update_fields=mudou)
+    return veiculo
 
 
 @transaction.atomic
 def registrar(modulo, *, cliente, placa, data, servico, valor, pago, forma, data_recebimento, previsao, observacoes,
-              usuario):
+              usuario, marca="", modelo=""):
     """Cria o serviço já CONCLUÍDO. Pago: lança o recebimento agora. A Receber: fica como conta a receber (devedor)."""
     valor = centavos(valor)
     if valor <= 0:
         raise ValidationError("O valor deve ser maior que zero.")
-    veiculo = _veiculo(placa, cliente)
+    veiculo = _veiculo(placa, cliente, marca, modelo)
     atendimento = Atendimento.objects.create(
         cliente=cliente, tipo_servico=servico, veiculo=veiculo, data_atendimento=data, valor_cobrado=valor,
         desconto=ZERO, status=Atendimento.Status.CONCLUIDO, observacoes=(observacoes or "").strip(),

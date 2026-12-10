@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block titulo %}Tags da agenda{% endblock %}
+{% block conteudo %}
+  <div class="cabecalho-pagina">
+    <h1>Agenda</h1>
+    {% if perms.agenda.add_tagagenda %}<a class="btn" href="{% url 'agenda_tag_nova' %}">Nova tag</a>{% endif %}
+  </div>
+  {% include "partials/abas_agenda.html" with aba="tags" %}
+  <div class="cartao">
+    <p class="campo__ajuda">As tags colorem e classificam os eventos. A tag aparece sempre com o nome. As tags padrão podem ser renomeadas e recoloridas, mas não excluídas, porque os eventos automáticos usam elas.</p>
+    <div class="tabela-wrap">
+      <table class="responsiva">
+        <thead><tr><th>Tag</th><th>Cor</th><th>Eventos</th><th>Tipo</th><th>Ações</th></tr></thead>
+        <tbody>
+          {% for tag in object_list %}
+            <tr>
+              <td data-rotulo="Tag"><span class="tag tag--{{ tag.cor }}">{{ tag.nome }}</span></td>
+              <td data-rotulo="Cor">{{ tag.get_cor_display }}</td>
+              <td data-rotulo="Eventos">{{ tag.em_uso }}</td>
+              <td data-rotulo="Tipo">{% if tag.padrao %}Padrão{% else %}Sua{% endif %}</td>
+              <td data-rotulo="Ações">
+                {% if perms.agenda.change_tagagenda %}<a href="{% url 'agenda_tag_editar' tag.pk %}">Editar</a>{% endif %}
+                {% if perms.agenda.delete_tagagenda and not tag.padrao %}<a href="{% url 'agenda_tag_excluir' tag.pk %}">Excluir</a>{% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5">Nenhuma tag cadastrada.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,61 @@
+/* Agenda: tags coloridas, compromissos, janela de edição e filtros. Só tokens (tokens.css); nada de cor solta. */
+.tag { display: inline-flex; align-items: center; gap: var(--esp-xs); padding: 0.1rem var(--esp-sm); border-radius: var(--raio-pilula); font-size: var(--texto-xs); font-weight: 600; line-height: 1.4; border: 1px solid currentColor; }
+.tag--azul { background: var(--cor-agenda-agendado-fundo); color: var(--cor-agenda-agendado); }
+.tag--ciano { background: var(--cor-agenda-confirmado-fundo); color: var(--cor-agenda-confirmado); }
+.tag--verde { background: var(--cor-agenda-concluido-fundo); color: var(--cor-agenda-concluido); }
+.tag--ambar { background: var(--cor-agenda-em_andamento-fundo); color: var(--cor-agenda-em_andamento); }
+.tag--vermelho { background: var(--cor-agenda-cancelado-fundo); color: var(--cor-agenda-cancelado); }
+.tag--roxo { background: var(--cor-agenda-nao_compareceu-fundo); color: var(--cor-agenda-nao_compareceu); }
+.tag--rosa { background: var(--cor-agenda-rosa-fundo); color: var(--cor-agenda-rosa); }
+.tag--cinza { background: var(--cor-agenda-remarcado-fundo); color: var(--cor-agenda-remarcado); }
+
+/* Filtro e legenda: cada tag é um botão que liga/desliga a tag no calendário */
+.filtros-agenda { display: flex; flex-wrap: wrap; gap: var(--esp-sm); align-items: center; margin-bottom: var(--esp-md); }
+.filtros-agenda__busca { flex: 1 1 14rem; max-width: 22rem; }
+.legenda-tags { list-style: none; display: flex; flex-wrap: wrap; gap: var(--esp-sm); margin: 0; padding: 0; }
+.tag-botao { cursor: pointer; min-height: var(--toque); padding: 0 var(--esp-md); font: inherit; font-size: var(--texto-sm); font-weight: 600; }
+.tag-botao[aria-pressed="false"] { opacity: 0.55; border-style: dashed; background: transparent; }
+.tag-botao[aria-pressed="true"]::before { content: "✓"; }
+.tag-botao:focus-visible { outline: 3px solid var(--cor-foco); outline-offset: 2px; }
+.cabecalho-pagina__acoes { display: flex; flex-wrap: wrap; gap: var(--esp-sm); }
+
+/* Eventos no calendário: cor da primeira tag; cancelado riscado e esmaecido; automáticos com borda tracejada */
+.fc .evento-tag-azul { --fc-event-bg-color: var(--cor-agenda-agendado-fundo); --fc-event-border-color: var(--cor-agenda-agendado); --fc-event-text-color: var(--cor-agenda-agendado); }
+.fc .evento-tag-ciano { --fc-event-bg-color: var(--cor-agenda-confirmado-fundo); --fc-event-border-color: var(--cor-agenda-confirmado); --fc-event-text-color: var(--cor-agenda-confirmado); }
+.fc .evento-tag-verde { --fc-event-bg-color: var(--cor-agenda-concluido-fundo); --fc-event-border-color: var(--cor-agenda-concluido); --fc-event-text-color: var(--cor-agenda-concluido); }
+.fc .evento-tag-ambar { --fc-event-bg-color: var(--cor-agenda-em_andamento-fundo); --fc-event-border-color: var(--cor-agenda-em_andamento); --fc-event-text-color: var(--cor-agenda-em_andamento); }
+.fc .evento-tag-vermelho { --fc-event-bg-color: var(--cor-agenda-cancelado-fundo); --fc-event-border-color: var(--cor-agenda-cancelado); --fc-event-text-color: var(--cor-agenda-cancelado); }
+.fc .evento-tag-roxo { --fc-event-bg-color: var(--cor-agenda-nao_compareceu-fundo); --fc-event-border-color: var(--cor-agenda-nao_compareceu); --fc-event-text-color: var(--cor-agenda-nao_compareceu); }
+.fc .evento-tag-rosa { --fc-event-bg-color: var(--cor-agenda-rosa-fundo); --fc-event-border-color: var(--cor-agenda-rosa); --fc-event-text-color: var(--cor-agenda-rosa); }
+.fc .evento-tag-cinza { --fc-event-bg-color: var(--cor-agenda-remarcado-fundo); --fc-event-border-color: var(--cor-agenda-remarcado); --fc-event-text-color: var(--cor-agenda-remarcado); }
+.fc .evento-cancelado { opacity: 0.6; text-decoration: line-through; }
+.fc .evento-automatico { border-style: dashed; }
+.fc .fc-event:focus-visible { outline: 3px solid var(--cor-foco); outline-offset: 2px; }
+.evento__titulo { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.evento__tags { font-size: var(--texto-xs); opacity: 0.9; overflow: hidden; text-overflow: ellipsis; }
+.evento__situacao { font-size: var(--texto-xs); font-style: italic; }
+
+/* Janela (modal) de criar/editar compromisso */
+.janela-evento { width: min(100% - 2rem, 34rem); max-height: calc(100dvh - 2rem); overflow: auto; border: 1px solid var(--cor-borda); border-radius: var(--raio); background: var(--cor-superficie); color: var(--cor-texto); padding: var(--esp-lg); }
+.janela-evento::backdrop { background: rgba(0, 0, 0, 0.6); }
+.janela-evento h2 { margin-top: 0; }
+.janela-evento__aviso { margin: var(--esp-sm) 0; padding: var(--esp-sm) var(--esp-md); border-radius: var(--raio); background: var(--cor-aviso-fundo); color: var(--cor-aviso); }
+.janela-evento__erro { margin: var(--esp-sm) 0; color: var(--cor-erro); }
+.janela-evento__acoes { display: flex; flex-wrap: wrap; gap: var(--esp-sm); justify-content: space-between; margin-top: var(--esp-md); }
+.janela-evento__tags { border: 0; margin: 0 0 var(--esp-md); padding: 0; display: flex; flex-wrap: wrap; gap: var(--esp-sm); }
+.janela-evento__tags legend { padding: 0; margin-bottom: var(--esp-xs); font-weight: 600; }
+.escolha-tag { display: inline-flex; align-items: center; gap: var(--esp-xs); min-height: var(--toque); }
+.janela-evento__leitura dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--esp-xs) var(--esp-md); margin: 0 0 var(--esp-md); }
+.janela-evento__leitura dt { font-weight: 600; color: var(--cor-texto-suave); }
+.janela-evento__leitura dd { margin: 0; }
+
+/* Paleta de cores no cadastro de tags */
+.paleta { display: flex; flex-wrap: wrap; gap: var(--esp-sm); }
+.paleta label { display: inline-flex; align-items: center; gap: var(--esp-xs); min-height: var(--toque); }
+
+@media (max-width: 800px) {
+  .filtros-agenda__busca { max-width: none; }
+}
+
+.visualmente-oculto { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.sem-borda { border: 0; margin: 0; padding: 0; min-width: 0; }

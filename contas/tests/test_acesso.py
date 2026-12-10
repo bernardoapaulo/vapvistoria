@@ -128,7 +128,7 @@ class FuncionarioModulosOcultosTest(BaseAcessoTest):
         menu = html[html.index('id="menu"'):html.index("</aside>")]
         for presente in ("cliente_lista", "servico_lista", "vip_lista"):
             self.assertIn(f'href="{reverse(presente)}"', menu, presente)
-        for ausente in ("inicio", "dashboard", "atendimento_lista", "agenda_calendario", "financeiro", "aluno_lista", "veiculo_lista", "repasse_lista"):
+        for ausente in ("inicio", "dashboard", "atendimento_lista", "agenda_calendario", "financeiro", "turma_lista", "veiculo_lista", "repasse_lista"):
             self.assertNotIn(f'href="{reverse(ausente)}"', menu, ausente)
         self.assertNotIn("Dashboard", menu)
         self.assertNotIn("Financeiro", menu)
@@ -144,9 +144,9 @@ class FuncionarioModulosOcultosTest(BaseAcessoTest):
         html = self.client.get(reverse("inicio")).content.decode()
         menu = html[html.index('id="menu"'):html.index("</aside>")]
         for nome in ("inicio", "dashboard", "atendimento_lista", "agenda_calendario", "financeiro", "cliente_lista",
-                     "aluno_lista", "repasse_lista", "servico_lista", "vip_lista"):
+                     "turma_lista", "repasse_lista", "servico_lista", "vip_lista"):
             self.assertIn(f'href="{reverse(nome)}"', menu, nome)
-        for nome in ("inicio", "dashboard", "atendimento_lista", "agenda_calendario", "financeiro", "aluno_lista", "veiculo_lista", "repasse_lista", "recebimento_lista"):
+        for nome in ("inicio", "dashboard", "atendimento_lista", "agenda_calendario", "financeiro", "turma_lista", "veiculo_lista", "repasse_lista", "recebimento_lista"):
             self.assertEqual(self.client.get(reverse(nome)).status_code, 200, nome)
 
 
@@ -163,7 +163,7 @@ class DetalheDoClienteTest(BaseAcessoTest):
         self.assertContains(resposta, "Vip/Preparação")
         for oculto in ("Histórico de serviços", "Próximo agendamento", "Total", "R$", "Adicionar veículo"):
             self.assertNotIn(oculto, corpo, oculto)
-        for prefixo in ("/atendimentos/", "/agenda/", "/veiculos/", "/financeiro/", "/dashboard/", "/alunos/"):
+        for prefixo in ("/atendimentos/", "/agenda/", "/veiculos/", "/financeiro/", "/dashboard/", "/cursos/", "/alunos/"):
             self.assertNotIn(f'href="{prefixo}', corpo, prefixo)
         self.assertNotIn("250,00", corpo)
 

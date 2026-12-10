@@ -2,7 +2,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.db.models import Count
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
@@ -14,11 +14,11 @@ from agenda.models import Agendamento
 from contas.acesso import pode_acessar
 from dashboard.exportacao import resposta_csv, texto_seguro
 
-from . import certificados
+from . import certificados, comprovantes
 from .crud import CriarCrud, DetalheCrud, EditarCrud, ExcluirCrud, ListaCrud, PermissaoCrudMixin
 from .filtros import FiltroAluno, alunos_filtrados
-from .forms import AlunoForm, CertificadoForm, ClienteForm, VeiculoForm
-from .models import Aluno, CertificadoAluno, Cliente, Turma, Veiculo
+from .forms import AlunoForm, CertificadoForm, ClienteForm, ComprovanteForm, VeiculoForm
+from .models import Aluno, CertificadoAluno, Cliente, ComprovanteAluno, Turma, Veiculo
 
 
 class HistoricoServicosMixin:
@@ -163,8 +163,12 @@ class AlunoDetalhe(HistoricoServicosMixin, DetalheCrud):
         u = self.request.user
         ctx["pode_baixar"] = u.has_perm("cadastros.baixar_certificado")
         ctx["pode_anexar"] = u.has_perm("cadastros.anexar_certificado")
+        ctx["pode_comprovante"] = u.has_perm("cadastros.anexar_comprovante")
+        ctx["bloqueio_certificado"] = comprovantes.motivo_bloqueio_certificado(self.object)
         if ctx["pode_anexar"] or ctx["pode_baixar"]:
             ctx["historico_certificado"] = self.object.historico_certificado.select_related("usuario")[:20]
+        if ctx["pode_comprovante"]:
+            ctx["historico_comprovante"] = self.object.historico_comprovante.select_related("usuario")[:20]
         return ctx
 
 
@@ -257,17 +261,73 @@ class CertificadoRemover(PermissionRequiredMixin, View):
 
 
 class CertificadoBaixar(PermissionRequiredMixin, View):
-    """Só com login e a permissão de baixar. Cada download fica no histórico (quem e quando)."""
+    """Só com login e a permissão de baixar. Cada download fica no histórico (quem e quando).
+
+    O certificado só sai com o comprovante de pagamento anexado e o aluno Aprovado: a regra vale aqui, no servidor
+    (a tela só desativa o botão). Sem isso, a URL direta devolve 403."""
     permission_required = "cadastros.baixar_certificado"
 
     def get(self, request, pk):
         certificado = get_object_or_404(CertificadoAluno.objects.select_related("aluno", "aluno__turma"), aluno_id=pk)
+        bloqueio = comprovantes.motivo_bloqueio_certificado(certificado.aluno)
+        if bloqueio:
+            return HttpResponseForbidden(bloqueio, content_type="text/plain; charset=utf-8")
         try:
             resposta = FileResponse(certificado.arquivo.open("rb"), as_attachment=True,
                                     filename=certificados.nome_do_download(certificado), content_type=certificado.content_type)
         except FileNotFoundError:
             raise Http404("O arquivo do certificado não foi encontrado. Anexe-o novamente.")
         certificados.registrar(certificado.aluno, certificados.ACOES.BAIXADO, request.user)
+        resposta["Cache-Control"] = "private, no-store"
+        resposta["X-Content-Type-Options"] = "nosniff"
+        return resposta
+
+
+# ---------- Comprovante de pagamento do curso ----------
+class ComprovanteAnexar(PermissionRequiredMixin, View):
+    permission_required = "cadastros.anexar_comprovante"
+
+    def _aluno(self, pk):
+        return get_object_or_404(Aluno.objects.select_related("turma", "comprovante"), pk=pk)
+
+    def get(self, request, pk):
+        return render(request, "cadastros/comprovante_form.html", {"aluno": self._aluno(pk), "form": ComprovanteForm()})
+
+    def post(self, request, pk):
+        aluno = self._aluno(pk)
+        form = ComprovanteForm(request.POST, request.FILES)
+        if not form.is_valid():
+            messages.error(request, "Não foi possível anexar o comprovante. Corrija o que está indicado.")
+            return render(request, "cadastros/comprovante_form.html", {"aluno": aluno, "form": form})
+        acao = comprovantes.anexar(aluno, form.dados, request.user)
+        messages.success(request, "Comprovante trocado." if acao == comprovantes.ACOES.TROCADO else "Comprovante anexado.")
+        return redirect(aluno)
+
+
+class ComprovanteRemover(PermissionRequiredMixin, View):
+    permission_required = "cadastros.anexar_comprovante"
+    http_method_names = ["post"]
+
+    def post(self, request, pk):
+        aluno = get_object_or_404(Aluno, pk=pk)
+        if comprovantes.remover(aluno, request.user):
+            messages.success(request, "Comprovante removido. O certificado volta a ficar bloqueado.")
+        return redirect(aluno)
+
+
+class ComprovanteBaixar(PermissionRequiredMixin, View):
+    """Nunca por URL pública: só com login e permissão. Cada download fica no histórico."""
+    permission_required = "cadastros.anexar_comprovante"
+
+    def get(self, request, pk):
+        comprovante = get_object_or_404(ComprovanteAluno.objects.select_related("aluno"), aluno_id=pk)
+        try:
+            resposta = FileResponse(comprovante.arquivo.open("rb"), as_attachment=True,
+                                    filename=f"Comprovante-{comprovante.aluno_id}.{comprovante.extensao}",
+                                    content_type=comprovante.content_type)
+        except FileNotFoundError:
+            raise Http404("O arquivo do comprovante não foi encontrado. Anexe-o novamente.")
+        comprovantes.registrar(comprovante.aluno, comprovantes.ACOES.BAIXADO, request.user)
         resposta["Cache-Control"] = "private, no-store"
         resposta["X-Content-Type-Options"] = "nosniff"
         return resposta

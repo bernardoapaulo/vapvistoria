@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block titulo %}Excluir tag{% endblock %}
+{% block conteudo %}
+  <h1>Excluir tag</h1>
+  {% include "partials/abas_agenda.html" with aba="tags" %}
+  <form method="post" class="cartao">
+    {% csrf_token %}
+    <p>Tem certeza de que deseja excluir a tag <span class="tag tag--{{ object.cor }}">{{ object.nome }}</span>?</p>
+    {% if em_uso %}
+      <p class="janela-evento__aviso" role="status">Atenção: esta tag está em uso em {{ em_uso }} evento{{ em_uso|pluralize }}. Os eventos continuam existindo, apenas sem esta tag.</p>
+    {% endif %}
+    <div class="acoes">
+      <button type="submit" class="btn btn--perigo">Sim, excluir</button>
+      <a class="btn btn--secundario" href="{% url 'agenda_tags' %}">Cancelar</a>
+    </div>
+  </form>
+{% endblock %}

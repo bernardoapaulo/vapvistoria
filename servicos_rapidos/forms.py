@@ -4,6 +4,7 @@ from django import forms
 from django.utils import timezone
 
 from atendimentos.forms import SelectComDados, _DataInput
+from cadastros import textos
 from cadastros.models import Cliente
 from cadastros.validators import normalizar_placa, validar_placa
 from financeiro.dinheiro import reais
@@ -19,6 +20,13 @@ class ServicoRapidoForm(forms.Form):
         label="Placa", max_length=8, validators=[validar_placa],
         error_messages={"required": "Informe a placa do veículo."},
         help_text="Formato antigo (ABC1234) ou Mercosul (ABC1D23).")
+    marca = forms.CharField(
+        label="Marca", max_length=60, required=False,
+        widget=forms.TextInput(attrs={"list": "lista-marcas", "autocomplete": "off", "placeholder": "Ex.: Fiat"}),
+        help_text="Opcional. Se a placa já tem marca e modelo, eles são preenchidos sozinhos.")
+    modelo = forms.CharField(
+        label="Modelo", max_length=80, required=False,
+        widget=forms.TextInput(attrs={"autocomplete": "off", "placeholder": "Ex.: Uno Mille"}))
     cliente = forms.ModelChoiceField(
         label="Cliente", queryset=Cliente.objects.none(), empty_label="Selecione o cliente",
         error_messages={"required": "Selecione o cliente.", "invalid_choice": "Cliente inválido."})
@@ -67,6 +75,12 @@ class ServicoRapidoForm(forms.Form):
 
     def clean_placa(self):
         return normalizar_placa(self.cleaned_data["placa"])
+
+    def clean_marca(self):
+        return textos.padronizar_veiculo(self.cleaned_data.get("marca", ""))
+
+    def clean_modelo(self):
+        return textos.padronizar_veiculo(self.cleaned_data.get("modelo", ""))
 
     def clean(self):
         dados = super().clean()

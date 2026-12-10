@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% load static %}
-{% block titulo %}Turmas{% endblock %}
+{% block titulo %}Cursos · Turmas{% endblock %}
 {% block conteudo %}
   <div class="cabecalho-pagina">
-    <h1>Turmas</h1>
+    <h1>Cursos · Turmas</h1>
     {% if perms.cadastros.add_turma %}<a class="btn" href="{% url 'turma_novo' %}">Nova turma</a>{% endif %}
   </div>
   {% include "partials/abas_alunos.html" with aba="turmas" %}

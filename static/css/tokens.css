@@ -107,6 +107,7 @@
   --cor-agenda-cancelado: #FFA8A0;       --cor-agenda-cancelado-fundo: #5E1F25;
   --cor-agenda-nao_compareceu: #CDBEFF;  --cor-agenda-nao_compareceu-fundo: #3E2C7A;
   --cor-agenda-remarcado: #D0D9E1;       --cor-agenda-remarcado-fundo: #2F4252;
+  --cor-agenda-rosa: #FFB3D9;            --cor-agenda-rosa-fundo: #6B1F4A;   /* só para as tags da agenda */
 
   /* ---- Situação do pagamento ---- */
   --cor-pagto-pendente: #F5C27A;      --cor-pagto-pendente-fundo: #5A3D0E;
@@ -211,6 +212,7 @@
     --cor-agenda-cancelado: #B42318;    --cor-agenda-cancelado-fundo: #FEE4E2;
     --cor-agenda-nao_compareceu: #6941C6; --cor-agenda-nao_compareceu-fundo: #EBE9FE;
     --cor-agenda-remarcado: #475467;    --cor-agenda-remarcado-fundo: #EAECF0;
+    --cor-agenda-rosa: #A11043;         --cor-agenda-rosa-fundo: #FCE7F3;
     --cor-pagto-pendente: #B54708;      --cor-pagto-pendente-fundo: #FEF0C7;
     --cor-pagto-parcial: #175CD3;       --cor-pagto-parcial-fundo: #D1E9FF;
     --cor-pagto-pago: #067647;          --cor-pagto-pago-fundo: #D1FADF;

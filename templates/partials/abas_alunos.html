@@ -1,5 +1,5 @@
-{# Navegação interna de Alunos (mesmo componente .abas do Financeiro, Vip e Regravações). Uso: include com aba="alunos|turmas" #}
-<nav class="abas nao-imprimir" aria-label="Seções de Alunos">
-  <a href="{% url 'aluno_lista' %}" class="{% if aba == 'alunos' %}ativo{% endif %}"{% if aba == 'alunos' %} aria-current="page"{% endif %}>Alunos</a>
+{# Navegação interna de Cursos: Turmas e Alunos (mesmo componente .abas do Financeiro, Vip e Regravações). Uso: include com aba="alunos|turmas" #}
+<nav class="abas nao-imprimir" aria-label="Seções de Cursos">
   {% if perms.cadastros.view_turma %}<a href="{% url 'turma_lista' %}" class="{% if aba == 'turmas' %}ativo{% endif %}"{% if aba == 'turmas' %} aria-current="page"{% endif %}>Turmas</a>{% endif %}
+  <a href="{% url 'aluno_lista' %}" class="{% if aba == 'alunos' %}ativo{% endif %}"{% if aba == 'alunos' %} aria-current="page"{% endif %}>Alunos</a>
 </nav>

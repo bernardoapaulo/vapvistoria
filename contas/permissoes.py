@@ -23,7 +23,7 @@ FUNCIONARIO = "Funcionário"
 
 # ---------------------------------------------------------------------------------------------------------------
 # CENTRAL DE ACESSO: quais módulos cada perfil ENXERGA (menu, página inicial, links e bloqueio no servidor leem daqui).
-# Módulos: inicio, clientes, alunos, veiculos, servicos, atendimentos, agenda, dashboard, financeiro, vip, regravacoes,
+# Módulos: inicio, clientes, cursos, veiculos, servicos, atendimentos, agenda, dashboard, financeiro, vip, regravacoes,
 # consultas, vistoria_cautelar, repasse (aba "Repasse Serviços": só o Administrador), admin. (Consultas e Vistoria Cautelar: só o Administrador; para liberar ao Funcionário
 # acrescente "consultas" e/ou "vistoria_cautelar" abaixo. O valor continua bloqueado para ele: só quem tem
 # `atendimentos.alterar_valor` o altera.)
@@ -57,9 +57,11 @@ VIP_EXTRAS_FUNCIONARIO = ["concluir_vip", "reabrir_vip"]
 REGRAVACAO_EXTRAS_ADMINISTRADOR = ["alterar_valor_regravacao", "concluir_regravacao", "reabrir_regravacao",
                                    "emitir_documento_regravacao", "editar_lancada_regravacao"]
 REGRAVACAO_EXTRAS_FUNCIONARIO = ["concluir_regravacao", "emitir_documento_regravacao"]
-# Alunos: certificado (anexar/baixar) e exportação em CSV. O módulo "alunos" continua oculto para o Funcionário; se for
+# Alunos: certificado (anexar/baixar) e exportação em CSV. O módulo "cursos" (antes "alunos") continua oculto para o Funcionário; se for
 # liberado, ele anexa e baixa certificados, mas só o Administrador exporta a lista.
-ALUNO_EXTRAS_ADMINISTRADOR = ["anexar_certificado", "baixar_certificado", "exportar_alunos"]
+ALUNO_EXTRAS_ADMINISTRADOR = ["anexar_certificado", "baixar_certificado", "exportar_alunos", "anexar_comprovante"]
+# Cursos: listas em PDF com CPF e identidade (presença e aprovados) e o comprovante de pagamento: só o Administrador.
+TURMA_EXTRAS_ADMINISTRADOR = ["emitir_documento_turma"]
 ALUNO_EXTRAS_FUNCIONARIO = ["anexar_certificado", "baixar_certificado"]
 
 
@@ -82,9 +84,12 @@ def criar_grupos():
     admin.permissions.set(
         _permissoes(CADASTROS_COMPLETOS + SOMENTE_CONSULTA, TODAS)
         + _permissoes_do_app("cadastros", "aluno", [], ALUNO_EXTRAS_ADMINISTRADOR)
+        + _permissoes_do_app("cadastros", "turma", [], TURMA_EXTRAS_ADMINISTRADOR)
         + _permissoes_do_app("atendimentos", "atendimento", TODAS, ATENDIMENTO_EXTRAS)
         + _permissoes_do_app("agenda", "agendamento", TODAS, AGENDAMENTO_EXTRAS)
         + _permissoes_do_app("agenda", "horariofuncionamento", ["view", "change"])
+        + _permissoes_do_app("agenda", "eventoagenda", TODAS)
+        + _permissoes_do_app("agenda", "tagagenda", TODAS)
         # Financeiro: só o Administrador. Recebimento nunca é excluído (só estornado).
         + _permissoes_do_app("financeiro", "recebimento", ["view", "add", "change"], RECEBIMENTO_EXTRAS)
         + _permissoes_do_app("financeiro", "despesa", TODAS)
@@ -112,6 +117,8 @@ def criar_grupos():
         + _permissoes(SOMENTE_CONSULTA, ["view", "add"])   # consulta e cadastra serviços; editar/excluir só o Administrador
         + _permissoes_do_app("atendimentos", "atendimento", ["view", "add", "change"])
         + _permissoes_do_app("agenda", "agendamento", ["view", "add", "change"])
+        + _permissoes_do_app("agenda", "eventoagenda", ["view", "add", "change"])
+        + _permissoes_do_app("agenda", "tagagenda", ["view"])
         # Única exceção no Financeiro: registrar um recebimento na tela do atendimento (caixa do dia a dia).
         + _permissoes_do_app("financeiro", "recebimento", ["add"])
         + _permissoes_do_app("vip_preparacao", "registrovip", TODAS, VIP_EXTRAS_FUNCIONARIO)

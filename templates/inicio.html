@@ -27,13 +27,14 @@
     {% if caixas.a_receber %}<a class="indicador" href="{% url 'contas_receber' %}"><span class="indicador__titulo">A Receber</span><strong>{{ caixas.a_receber.total|moeda }}</strong>{{ caixas.a_receber.quantidade }} serviço{{ caixas.a_receber.quantidade|pluralize }} em aberto</a>{% endif %}
     {% if caixas.a_repassar %}<a class="indicador" href="{% url 'repasses_a_pagar' %}"><span class="indicador__titulo">A Repassar (terceiros)</span><strong>{{ caixas.a_repassar.total|moeda }}</strong>pequenos reparos: parte da empresa terceirizada</a>{% endif %}
     {% if caixas.agendados %}<a class="indicador" href="{% url 'agenda_calendario' %}"><span class="indicador__titulo">Agendados (hoje e próximos {{ caixas.agendados.dias }} dias)</span><strong>{{ caixas.agendados.total }}</strong>{{ caixas.agendados.hoje|length }} hoje, {{ caixas.agendados.proximos|length }} nos próximos dias</a>{% endif %}
+    {% if caixas.regravacoes_pendentes %}<a class="indicador" href="{% url 'regravacao_lista' %}?status=pendente"><span class="indicador__titulo">Regravações pendentes</span><strong>{{ caixas.regravacoes_pendentes.total }}</strong>aguardando documento, pagamento ou confirmação</a>{% endif %}
     {% if caixas.a_realizar %}<a class="indicador" href="{% url 'atendimento_lista' %}"><span class="indicador__titulo">A Realizar</span><strong>{{ caixas.a_realizar.total }}</strong>solicitados ou em andamento</a>{% endif %}
   </div>
 
   <div class="indicadores">
     {% if perms.atendimentos.view_atendimento %}<a class="indicador" href="{% url 'atendimento_lista' %}"><strong>{{ total_em_aberto }}</strong>Atendimentos em aberto</a>{% endif %}
     {% if perms.cadastros.view_cliente %}<a class="indicador" href="{% url 'cliente_lista' %}"><strong>{{ total_clientes }}</strong>Clientes</a>{% endif %}
-    {% if perms.cadastros.view_aluno %}<a class="indicador" href="{% url 'aluno_lista' %}"><strong>{{ total_alunos }}</strong>Alunos</a>{% endif %}
+    {% if perms.cadastros.view_aluno %}<a class="indicador" href="{% url 'aluno_lista' %}"><strong>{{ total_alunos }}</strong>Alunos (Cursos)</a>{% endif %}
     {% if perms.cadastros.view_veiculo %}<a class="indicador" href="{% url 'veiculo_lista' %}"><strong>{{ total_veiculos }}</strong>Veículos</a>{% endif %}
     {% if perms.servicos.view_tiposervico %}<a class="indicador" href="{% url 'servico_lista' %}"><strong>{{ total_servicos }}</strong>Serviços ativos</a>{% endif %}
   </div>

@@ -68,3 +68,23 @@ def gerar_consultas_e_vistorias(usuarios, refazer=False):
             observacoes=MARCA, usuario=admin)
         criados += 1
     return criados
+
+
+MARCAS_MODELOS = [("Fiat", "Uno Mille"), ("Volkswagen", "Gol"), ("Chevrolet", "Onix"), ("Hyundai", "HB20"), ("Ford", "Ka"),
+                  ("Fiat", "Argo"), ("Toyota", "Corolla"), ("Honda", "Civic")]
+
+
+def preencher_marca_modelo():
+    """Consultas e vistorias cautelares fictícias com marca e modelo nos veículos (só onde estão em branco)."""
+    from atendimentos.models import Atendimento
+    from servicos.models import TipoServico
+
+    veiculos = {}
+    for a in (Atendimento.objects.filter(tipo_servico__categoria__in=[TipoServico.Categoria.CONSULTA, TipoServico.Categoria.VISTORIA])
+              .select_related("veiculo").order_by("id")):
+        if a.veiculo_id and not a.veiculo.marca and not a.veiculo.modelo:
+            veiculos[a.veiculo_id] = a.veiculo
+    for i, v in enumerate(veiculos.values()):
+        v.marca, v.modelo = MARCAS_MODELOS[i % len(MARCAS_MODELOS)]
+        v.save(update_fields=["marca", "modelo"])
+    return len(veiculos)

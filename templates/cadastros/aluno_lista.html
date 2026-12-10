@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% load static %}
-{% block titulo %}Alunos{% endblock %}
+{% block titulo %}Cursos · Alunos{% endblock %}
 {% block conteudo %}
   <div class="cabecalho-pagina">
-    <h1>Alunos</h1>
+    <h1>Cursos · Alunos</h1>
     <div class="acoes">
       {% if pode_exportar %}<a class="btn btn--secundario" href="{% url 'aluno_exportar' %}{% if querystring %}?{{ querystring }}{% endif %}">Exportar CSV (Excel)</a>{% endif %}
       {% if perms.cadastros.add_aluno %}<a class="btn" href="{% url 'aluno_novo' %}">Novo aluno</a>{% endif %}

@@ -1,15 +1,16 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
+from django.utils import timezone
 
 from atendimentos.models import Atendimento
 
 from . import regras
-from .models import Agendamento, HorarioFuncionamento
+from .models import Agendamento, EventoAgenda, HorarioFuncionamento, TagAgenda
 
 
 class _DataHoraInput(forms.DateTimeInput):
@@ -160,3 +161,64 @@ class FiltroAgendamentoForm(forms.Form):
     de = forms.DateField(required=False)
     ate = forms.DateField(required=False)
     responsavel = forms.ModelChoiceField(queryset=get_user_model().objects.all(), required=False)
+
+
+# ---------- Compromissos livres e tags ----------
+class CompromissoForm(forms.ModelForm):
+    """Formulário da janela do calendário (enviado por fetch). Dia inteiro guarda meia-noite do 1º dia até a do dia seguinte ao último."""
+    data_inicio = forms.DateField(label="data de início")
+    hora_inicio = forms.TimeField(label="hora de início", required=False)
+    data_fim = forms.DateField(label="data de fim", required=False)
+    hora_fim = forms.TimeField(label="hora de fim", required=False)
+
+    class Meta:
+        model = EventoAgenda
+        fields = ["titulo", "tags", "dia_inteiro", "local", "observacao", "situacao", "cliente", "placa"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["tags"].required = False
+        self.fields["cliente"].required = False
+
+    def clean_placa(self):
+        from cadastros.validators import normalizar_placa, validar_placa
+        placa = normalizar_placa(self.cleaned_data.get("placa") or "")
+        if placa:
+            validar_placa(placa)
+        return placa
+
+    def clean(self):
+        dados = super().clean()
+        ini_dia, fim_dia = dados.get("data_inicio"), dados.get("data_fim") or dados.get("data_inicio")
+        if not ini_dia:
+            return dados
+        fuso = timezone.get_current_timezone()
+        if dados.get("dia_inteiro"):
+            if fim_dia < ini_dia:
+                self.add_error("data_fim", "O fim deve ser no mesmo dia do início ou depois.")
+                return dados
+            inicio = timezone.make_aware(datetime.combine(ini_dia, datetime.min.time()), fuso)
+            fim = timezone.make_aware(datetime.combine(fim_dia + timedelta(days=1), datetime.min.time()), fuso)
+        else:
+            if not dados.get("hora_inicio") or not dados.get("hora_fim"):
+                raise ValidationError("Informe a hora de início e a de fim (ou marque “Dia inteiro”).")
+            inicio = timezone.make_aware(datetime.combine(ini_dia, dados["hora_inicio"]), fuso)
+            fim = timezone.make_aware(datetime.combine(fim_dia, dados["hora_fim"]), fuso)
+            if fim <= inicio:
+                self.add_error("hora_fim", "O fim deve ser depois do início.")
+                return dados
+        self.instance.inicio, self.instance.fim = inicio, fim
+        return dados
+
+
+
+class TagForm(forms.ModelForm):
+    class Meta:
+        model = TagAgenda
+        fields = ["nome", "cor"]
+        widgets = {"cor": forms.RadioSelect}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["cor"].choices = TagAgenda.Cor.choices      # sem a opção "---------"
+        self.fields["cor"].initial = TagAgenda.Cor.AZUL

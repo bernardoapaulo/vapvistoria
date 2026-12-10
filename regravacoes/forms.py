@@ -40,7 +40,7 @@ class RegistroRegravacaoForm(forms.ModelForm):
         fields = [
             "parceiro", "cliente", "placa", "marca", "modelo", "ano_modelo", "cor", "cor_outra", "chassi",
             "numero_motor", "proprietario", "proprietario_e_cliente", "servico_motor", "servico_chassi",
-            "data_agendada", "data_concluida", "valor", "recebimento_situacao", "forma_pagamento",
+            "pendente", "data_agendada", "data_concluida", "valor", "recebimento_situacao", "forma_pagamento",
             "data_recebimento", "tecnico", "observacao",
         ]
         widgets = {
@@ -180,7 +180,8 @@ class EmpresaForm(forms.ModelForm):
 
     class Meta:
         model = ConfiguracaoEmpresa
-        fields = ["razao_social", "cnpj", "endereco", "telefones", "cidade", "rodape", "responsavel_recibo_nome",
+        fields = ["razao_social", "cnpj", "endereco", "telefones", "cidade", "rodape", "instrutor_nome", "instrutor_cargo", "texto_resolucao",
+                  "texto_oficio", "responsavel_recibo_nome",
                   "responsavel_recibo_funcao", "servico_motor", "servico_chassi", "servico_motor_chassi"]
 
     def __init__(self, *args, **kwargs):

@@ -174,3 +174,51 @@ def gerar_agendamentos(usuarios, refazer=False):
     g.extras()
     HistoricoAtendimento.objects.bulk_create(g.historicos)
     return Agendamento.objects.count()
+
+
+COMPROMISSOS = [  # (dias a partir de hoje, hora início, duração em min ou None=dia inteiro, título, tag, situação, local)
+    (0, "09:00", 60, "Reunião com contador (exemplo)", "pessoal", "confirmado", "Escritório"),
+    (0, "09:30", 60, "Ligar para cliente sobre orçamento (exemplo)", "cobranca", "agendado", ""),
+    (1, "14:00", 90, "Visita técnica fictícia", "vistoria", "agendado", "Pátio"),
+    (2, None, None, "Feriado local (exemplo)", "pessoal", "agendado", ""),
+    (2, "10:00", 30, "Cobrança de parceiro (exemplo)", "cobranca", "agendado", ""),
+    (3, "16:00", 60, "Entrega de peças (exemplo)", "reparos", "confirmado", "Oficina"),
+    (4, "08:00", 120, "Alinhamento da turma (exemplo)", "curso", "agendado", "Sala 1"),
+    (5, "11:00", 45, "Preparar veículo VIP (exemplo)", "vip", "agendado", ""),
+    (6, "15:00", 60, "Revisão do regravador (exemplo)", "regravacao", "concluido", ""),
+    (-1, "10:00", 60, "Reunião cancelada (exemplo)", "pessoal", "cancelado", ""),
+    (-2, "13:00", 60, "Pagamento de fornecedor (exemplo)", "cobranca", "concluido", ""),
+    (7, None, None, "Viagem de trabalho (exemplo)", "pessoal", "agendado", "Outra cidade"),
+    (8, "09:00", 60, "Treinamento da equipe (exemplo)", "curso", "agendado", "Sala 2"),
+    (9, "14:00", 60, "Vistoria externa fictícia", "vistoria", "agendado", "Cliente"),
+    (10, "17:00", 60, "Fechamento do mês (exemplo)", "cobranca", "agendado", ""),
+]
+
+
+def gerar_compromissos(usuarios):
+    """Tags padrão já vêm da migração. Cria compromissos livres de exemplo (só se ainda não houver nenhum). Devolve quantos."""
+    from datetime import datetime
+
+    from django.utils import timezone
+
+    from .models import EventoAgenda, TagAgenda
+
+    if EventoAgenda.objects.exists():
+        return 0
+    tags = {t.codigo: t for t in TagAgenda.objects.exclude(codigo="")}
+    hoje = timezone.localdate()
+    criados = 0
+    for dias, hora, minutos, titulo, codigo, situacao, local in COMPROMISSOS:
+        dia = hoje + timedelta(days=dias)
+        if hora is None:
+            inicio = timezone.make_aware(datetime.combine(dia, datetime.min.time()))
+            fim, inteiro = inicio + timedelta(days=1), True
+        else:
+            inicio = timezone.make_aware(datetime.combine(dia, datetime.strptime(hora, "%H:%M").time()))
+            fim, inteiro = inicio + timedelta(minutes=minutos), False
+        e = EventoAgenda.objects.create(titulo=titulo, inicio=inicio, fim=fim, dia_inteiro=inteiro, situacao=situacao, local=local,
+                                        criado_por=usuarios[0] if usuarios else None)
+        if codigo in tags:
+            e.tags.add(tags[codigo])
+        criados += 1
+    return criados

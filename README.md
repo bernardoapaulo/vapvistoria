@@ -139,7 +139,20 @@ App `vip_preparacao/` (menu "Vip/Preparação", sub-abas **Todas** e **Novo**, p
 - **Armazenamento:** `vip_preparacao/armazenamento.py`. Local por padrão; para produção, `FOTOS_STORAGE=s3` (Cloudflare R2/S3; ver o cabeçalho do arquivo; precisa de `pip install django-storages[s3]`). Em hospedagem de disco temporário (Vercel), as fotos locais se perdem a cada deploy.
 - **Dados fictícios:** `python manage.py popular_dados` cria 15 registros (mistura de etapas, atrasados e 3 concluídos com recebimento), com fotos de exemplo geradas por código. Para recriar só esses: `python manage.py popular_dados --refazer-vip`.
 
-## Alunos, Turmas e Certificados (módulo "Alunos")
+## Cursos: lista de presença, ofício de aprovados e comprovante (só Administrador)
+- Menu **Cursos** (rotas antigas `/alunos/...` redirecionam para `/cursos/...`), com as sub-abas Turmas e Alunos.
+- Na turma: **Lista de presença** (PDF A4 paisagem, escolhendo o dia) e **Lista de aprovados** (ofício A4 retrato, com CPF e identidade mascarados no servidor). Os PDFs são gerados na hora (ReportLab), com `Cache-Control: no-store`, e cada emissão fica registrada (quem, quando, qual documento) sem CPF nem identidade.
+- Dados da empresa e do instrutor: aba **Empresa** de Regravações (razão social, CNPJ, endereço, cidade, instrutor, "Resolução 65/2022" e o texto-modelo do ofício).
+- **Comprovante de pagamento** por aluno (PDF/JPG/PNG, validado pelo conteúdo, nome aleatório, sem EXIF, download protegido). O certificado só é liberado com comprovante anexado e situação Aprovado.
+
+## Agenda: compromissos, tags e eventos automáticos
+- Calendário (FullCalendar) com Mês, Semana, Dia e Lista; clique num dia ou horário para criar um **compromisso**, clique no evento para editar em janela, arraste para mudar data/hora e estique para mudar a duração.
+- **Tags** coloridas (aba Tags): nome + cor de uma paleta com contraste AA; 7 tags padrão (Vistoria, Regravação, Curso/Turma, Vip/Preparação, Pequenos reparos, Pessoal, Cobrança) que podem ser editadas, não excluídas. Legenda clicável filtra por tag; a busca procura em título, local, cliente e placa.
+- **Eventos automáticos** (só leitura, com link): agendamentos de atendimentos, aulas/início/término das turmas, data agendada de Regravações, datas de Vip/Preparação, e na tag Cobrança as previsões de pagamento do VIP e os vencimentos de despesas em aberto. Cada fonte só aparece para quem pode ver o módulo.
+- Aviso de conflito de horário (não bloqueia) e **PDF do dia/semana** (sem cliente, placa ou valores).
+- Recomendado para depois: eventos que se repetem, arrastar eventos automáticos e lembretes.
+
+## Cursos: Turmas, Alunos e Certificados (antigo módulo "Alunos")
 
 Sub-abas **Alunos** e **Turmas** (mesmo componente `.abas` do Financeiro). O acesso continua na central de acesso (`ACESSO_POR_PERFIL`): por padrão o Funcionário **não** vê Alunos nem Turmas, e o servidor barra qualquer endereço sob `/alunos/` (telas, certificados e exportação).
 

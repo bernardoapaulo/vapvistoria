@@ -10,6 +10,7 @@ def rotas(slug):
     return [
         path("", views.Lista.as_view(modulo=m), name=f"{slug}_lista"),
         path("novo/", views.Novo.as_view(modulo=m), name=f"{slug}_novo"),
+        path("veiculo/", views.VeiculoPorPlaca.as_view(modulo=m), name=f"{slug}_veiculo"),
         path("<int:pk>/receber/", views.Receber.as_view(modulo=m), name=f"{slug}_receber"),
         path("cliente/<int:cliente_pk>/receber-tudo/", views.ReceberTudo.as_view(modulo=m), name=f"{slug}_receber_tudo"),
     ]

@@ -20,6 +20,7 @@ from django.db.models import Count, Min, Q, Sum
 from django.utils import timezone
 
 from agenda.models import Agendamento
+from contas.acesso import modulos_do_usuario
 from atendimentos.models import Atendimento
 from financeiro import repasse, services as financeiro
 from regravacoes.models import RegistroRegravacao
@@ -137,6 +138,8 @@ def caixas_da_pagina_inicial(usuario, hoje=None):
         caixas["pode_receber"] = usuario.has_perm("financeiro.add_recebimento")
         if usuario.has_perm("financeiro.registrar_repasse"):
             caixas["a_repassar"] = {"total": repasse.total_a_repassar()}
+    if usuario.has_perm("regravacoes.view_registroregravacao") and "regravacoes" in modulos_do_usuario(usuario):
+        caixas["regravacoes_pendentes"] = {"total": RegistroRegravacao.objects.filter(cancelada=False, pendente=True).count()}
     if usuario.has_perm("agenda.view_agendamento"):
         caixas["agendados"] = agendados()
     if usuario.has_perm("atendimentos.view_atendimento"):

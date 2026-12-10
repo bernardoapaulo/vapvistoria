@@ -3,7 +3,7 @@
 {% block conteudo %}
   <div class="cabecalho-pagina"><h1>Empresa</h1></div>
   {% include "partials/abas_regravacoes.html" with aba="empresa" %}
-  <p class="campo__ajuda">Estes dados aparecem na Declaração e no Recibo em PDF. Nada disso fica escrito no código.</p>
+  <p class="campo__ajuda">Estes dados aparecem na Declaração, no Recibo e nas listas de Cursos em PDF. Nada disso fica escrito no código.</p>
 
   <form method="post" enctype="multipart/form-data" class="cartao" novalidate>
     {% csrf_token %}
@@ -22,6 +22,14 @@
     <div class="grade-campos">
       {% include "vip_preparacao/campo.html" with campo=form.logo_nova %}
       {% if tem_logo %}<div class="campo campo--check">{{ form.remover_logo }} <label for="{{ form.remover_logo.id_for_label }}">{{ form.remover_logo.label }}</label></div>{% endif %}
+    </div>
+    <h2 class="secao-form">Cursos (lista de presença e ofício de aprovados)</h2>
+    <p class="campo__ajuda">O instrutor padrão assina as listas das turmas que não têm instrutor próprio. O texto do ofício é opcional: em branco, vale o texto padrão.</p>
+    <div class="grade-campos">
+      {% include "vip_preparacao/campo.html" with campo=form.instrutor_nome %}
+      {% include "vip_preparacao/campo.html" with campo=form.instrutor_cargo %}
+      {% include "vip_preparacao/campo.html" with campo=form.texto_resolucao ajuda="Aparece no ofício depois de “Conforme”." %}
+      {% include "vip_preparacao/campo.html" with campo=form.texto_oficio larga=1 %}
     </div>
     <h2 class="secao-form">Recibo</h2>
     <div class="grade-campos">

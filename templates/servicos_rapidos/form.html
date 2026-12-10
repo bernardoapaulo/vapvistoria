@@ -8,9 +8,10 @@
   </div>
   {% include "servicos_rapidos/abas.html" with aba="novo" %}
 
-  <form method="post" novalidate class="cartao" data-rapido-form>
+  <form method="post" novalidate class="cartao" data-rapido-form data-url-veiculo="{{ url_veiculo }}">
     {% csrf_token %}
     <input type="hidden" name="token" value="{{ token }}">
+    <datalist id="lista-marcas">{% for m in marcas %}<option value="{{ m }}">{% endfor %}</datalist>
     {% if form.non_field_errors %}<div class="erro-geral" role="alert">{{ form.non_field_errors }}</div>{% endif %}
 
     <div class="grade-campos">
@@ -26,6 +27,8 @@
       </div>
 
       {% include "vip_preparacao/campo.html" with campo=form.placa %}
+      {% include "vip_preparacao/campo.html" with campo=form.marca ajuda=form.marca.help_text %}
+      {% include "vip_preparacao/campo.html" with campo=form.modelo %}
       {% include "vip_preparacao/campo.html" with campo=form.data %}
       {% include "vip_preparacao/campo.html" with campo=form.servico larga=1 ajuda=form.servico.help_text %}
       {% include "vip_preparacao/campo.html" with campo=form.valor ajuda=form.valor.help_text %}

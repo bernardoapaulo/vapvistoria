@@ -227,3 +227,106 @@ class HorarioFuncionamento(models.Model):
         if ini.date() != fi.date() or ini.time() < h.abre or fi.time() > h.fecha:
             return f"Fora do horário de funcionamento ({nome}: {h.abre:%H:%M} às {h.fecha:%H:%M})."
         return ""
+
+
+class TagAgenda(models.Model):
+    """
+    Etiqueta colorida dos eventos da agenda. A cor vem de uma paleta fixa (cada cor tem texto e fundo com contraste AA
+    nos temas escuro e claro, definidos em tokens.css); a tag aparece sempre com o NOME, nunca só pela cor.
+    """
+
+    class Cor(models.TextChoices):
+        AZUL = "azul", "Azul"
+        CIANO = "ciano", "Ciano"
+        VERDE = "verde", "Verde"
+        AMBAR = "ambar", "Âmbar"
+        VERMELHO = "vermelho", "Vermelho"
+        ROXO = "roxo", "Roxo"
+        ROSA = "rosa", "Rosa"
+        CINZA = "cinza", "Cinza"
+
+    # Tags padrão: o código identifica a tag que os eventos automáticos usam (o nome e a cor podem ser editados).
+    PADRAO = [
+        ("vistoria", "Vistoria", Cor.AZUL),
+        ("regravacao", "Regravação", Cor.ROXO),
+        ("curso", "Curso/Turma", Cor.VERDE),
+        ("vip", "Vip/Preparação", Cor.CIANO),
+        ("reparos", "Pequenos reparos", Cor.AMBAR),
+        ("pessoal", "Pessoal", Cor.CINZA),
+        ("cobranca", "Cobrança", Cor.VERMELHO),
+    ]
+
+    nome = models.CharField("nome", max_length=40, unique=True, error_messages={"unique": "Já existe uma tag com este nome."})
+    cor = models.CharField("cor", max_length=10, choices=Cor.choices, default=Cor.AZUL)
+    codigo = models.CharField("código", max_length=15, blank=True, editable=False, db_index=True,
+                              help_text="Preenchido só nas tags padrão; elas podem ser editadas, mas não excluídas.")
+
+    class Meta:
+        verbose_name = "tag da agenda"
+        verbose_name_plural = "tags da agenda"
+        ordering = ["nome"]
+
+    def __str__(self):
+        return self.nome
+
+    @property
+    def padrao(self):
+        return bool(self.codigo)
+
+    def clean(self):
+        self.nome = " ".join((self.nome or "").split())
+        if self.nome and TagAgenda.objects.exclude(pk=self.pk).filter(nome__iexact=self.nome).exists():
+            raise ValidationError({"nome": "Já existe uma tag com este nome."})
+
+
+class EventoAgenda(models.Model):
+    """Compromisso livre da agenda (não depende de um atendimento): pessoal, cobrança, lembrete, reunião..."""
+
+    class Situacao(models.TextChoices):
+        AGENDADO = "agendado", "Agendado"
+        CONFIRMADO = "confirmado", "Confirmado"
+        CONCLUIDO = "concluido", "Concluído"
+        CANCELADO = "cancelado", "Cancelado"
+
+    titulo = models.CharField("título", max_length=120)
+    tags = models.ManyToManyField(TagAgenda, verbose_name="tags", blank=True, related_name="eventos")
+    inicio = models.DateTimeField("início")
+    fim = models.DateTimeField("fim")
+    dia_inteiro = models.BooleanField(
+        "dia inteiro", default=False,
+        help_text="Em eventos de dia inteiro, início e fim guardam a meia-noite do primeiro dia e a do dia seguinte ao último.")
+    local = models.CharField("local", max_length=120, blank=True)
+    observacao = models.TextField("observação", blank=True)
+    situacao = models.CharField("situação", max_length=12, choices=Situacao.choices, default=Situacao.AGENDADO)
+    cliente = models.ForeignKey("cadastros.Cliente", verbose_name="cliente", null=True, blank=True,
+                                on_delete=models.SET_NULL, related_name="eventos_agenda")
+    placa = models.CharField("placa", max_length=8, blank=True)
+    criado_por = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="criado por", null=True, blank=True,
+                                   on_delete=models.SET_NULL, related_name="+")
+    criado_em = models.DateTimeField("criado em", auto_now_add=True)
+    atualizado_em = models.DateTimeField("atualizado em", auto_now=True)
+
+    class Meta:
+        verbose_name = "compromisso"
+        verbose_name_plural = "compromissos"
+        ordering = ["inicio", "id"]
+        indexes = [models.Index(fields=["inicio"])]
+
+    def __str__(self):
+        return self.titulo
+
+    @property
+    def cancelado(self):
+        return self.situacao == self.Situacao.CANCELADO
+
+    def clean(self):
+        self.titulo = " ".join((self.titulo or "").split())
+        if self.inicio and self.fim and self.fim <= self.inicio:
+            raise ValidationError({"fim": "O fim deve ser depois do início."})
+
+    def conflitos(self):
+        """Outros compromissos livres com horário marcado e não cancelados que se sobrepõem a este (só avisa)."""
+        if self.dia_inteiro or self.cancelado or not (self.inicio and self.fim):
+            return EventoAgenda.objects.none()
+        return (EventoAgenda.objects.filter(dia_inteiro=False, inicio__lt=self.fim, fim__gt=self.inicio)
+                .exclude(situacao=self.Situacao.CANCELADO).exclude(pk=self.pk))

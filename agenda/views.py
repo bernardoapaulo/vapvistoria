@@ -18,8 +18,9 @@ from cadastros.crud import CriarCrud, DetalheCrud, EditarCrud, ExcluirCrud, List
 from servicos.models import TipoServico
 
 from . import consultas, regras
+from .calendario import Montador
 from .forms import AgendamentoForm, FiltroAgendamentoForm, RemarcarForm, usuarios_ativos
-from .models import Agendamento, HorarioFuncionamento, limites_do_dia
+from .models import Agendamento, EventoAgenda, HorarioFuncionamento, TagAgenda, limites_do_dia
 
 Status = Agendamento.Status
 
@@ -45,36 +46,29 @@ class Calendario(PermissionRequiredMixin, TemplateView):
     permission_required = "agenda.view_agendamento"
     template_name = "agenda/calendario.html"
 
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["tags"] = TagAgenda.objects.all()
+        ctx["situacoes"] = EventoAgenda.Situacao.choices
+        return ctx
+
 
 class EventosJson(PermissionRequiredMixin, View):
     """
-    Alimenta o calendário. LGPD: só vai o necessário (serviço, cliente, horário e
-    status) - nada de telefone, CPF ou endereço.
+    Alimenta o calendário: compromissos livres, agendamentos e eventos automáticos dos outros módulos (cada fonte só
+    aparece para quem tem permissão no módulo). Parâmetros: start, end, tags (ids separados por vírgula; ausente = todas), q.
+    LGPD: só o necessário (título, horário, tags, local) - nada de telefone, CPF ou endereço.
     """
     permission_required = "agenda.view_agendamento"
 
     def get(self, request):
         ini = parse_datetime(request.GET.get("start", ""))
         fim = parse_datetime(request.GET.get("end", ""))
-        qs = Agendamento.objects.com_detalhes()
-        if ini and fim:
-            qs = qs.filter(inicio__lt=fim, fim__gt=ini)
-        else:  # sem período válido: janela de 60 dias ao redor de hoje
-            agora = timezone.now()
-            qs = qs.filter(inicio__gte=agora - timedelta(days=30), inicio__lt=agora + timedelta(days=30))
-        eventos = []
-        for g in qs:
-            classes = [f"evento-status-{g.status}"] + (["evento-atrasado"] if g.atrasado else [])
-            # Hora local SEM fuso: o calendário mostra exatamente o horário da empresa.
-            eventos.append({
-                "id": g.pk,
-                "title": f"{g.atendimento.tipo_servico.nome} · {g.atendimento.pessoa_nome}",
-                "start": timezone.localtime(g.inicio).replace(tzinfo=None).isoformat(),
-                "end": timezone.localtime(g.fim).replace(tzinfo=None).isoformat(),
-                "url": g.get_absolute_url(),
-                "classNames": classes,
-            })
-        return JsonResponse(eventos, safe=False)
+        tags = None
+        if "tags" in request.GET:
+            tags = {int(x) for x in request.GET["tags"].split(",") if x.strip().isdigit()}
+        montador = Montador(request.user, ini, fim, tags, request.GET.get("q", ""))
+        return JsonResponse(montador.todos(), safe=False)
 
 
 # ---------- Lista e CRUD ----------

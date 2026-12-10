@@ -19,7 +19,9 @@ from django.views import View
 from django.views.generic import FormView, ListView
 
 from atendimentos.models import Atendimento
-from cadastros.models import Cliente
+from cadastros.models import Cliente, Veiculo
+from cadastros.validators import normalizar_placa
+from django.http import JsonResponse
 from financeiro.forms import RecebimentoForm
 from financeiro.models import FormaPagamento
 
@@ -58,7 +60,8 @@ class Lista(_ModuloView, PermissionRequiredMixin, ListView):
             c = self.filtro.cleaned_data
             if c["q"]:
                 qs = qs.filter(Q(veiculo__placa__icontains=c["q"].replace("-", "").replace(" ", ""))
-                               | Q(cliente__nome__icontains=c["q"]))
+                               | Q(cliente__nome__icontains=c["q"]) | Q(veiculo__marca__icontains=c["q"])
+                               | Q(veiculo__modelo__icontains=c["q"]))
             if c["de"]:
                 qs = qs.filter(data_atendimento__gte=c["de"])
             if c["ate"]:
@@ -112,6 +115,8 @@ class Novo(_ModuloView, PermissionRequiredMixin, FormView):
         ctx = super().get_context_data(**kwargs)
         ctx["token"] = getattr(self, "token", None) or self.request.POST.get("token", "")
         ctx["pode_cadastrar_cliente"] = self.request.user.has_perm("cadastros.add_cliente")
+        ctx["marcas"] = list(Veiculo.objects.exclude(marca="").values_list("marca", flat=True).distinct().order_by("marca"))
+        ctx["url_veiculo"] = self.url("veiculo")
         ctx["titulo"] = f"Nova {self.modulo.singular.lower()}"     # os dois nomes são femininos
         return ctx
 
@@ -126,7 +131,8 @@ class Novo(_ModuloView, PermissionRequiredMixin, FormView):
             a = regras.registrar(
                 self.modulo, cliente=c["cliente"], placa=c["placa"], data=c["data"], servico=c["servico"],
                 valor=c["valor"], pago=c["pagamento"] == PAGO, forma=c["forma"], data_recebimento=c["data_recebimento"],
-                previsao=c["previsao_pagamento"], observacoes=c["observacoes"], usuario=self.request.user)
+                previsao=c["previsao_pagamento"], observacoes=c["observacoes"], usuario=self.request.user,
+                marca=c["marca"], modelo=c["modelo"])
         except ValidationError as erro:
             form.add_error(None, erro)
             return self.form_invalid(form)
@@ -139,6 +145,18 @@ class Novo(_ModuloView, PermissionRequiredMixin, FormView):
     def form_invalid(self, form):
         messages.error(self.request, "Não foi possível salvar. Corrija os campos destacados.")
         return super().form_invalid(form)
+
+
+class VeiculoPorPlaca(_ModuloView, PermissionRequiredMixin, View):
+    """Marca e modelo já cadastrados para a placa (preenchimento do formulário). Só o necessário."""
+    permission_required = "atendimentos.add_atendimento"
+
+    def get(self, request):
+        placa = normalizar_placa(request.GET.get("placa", ""))
+        v = Veiculo.objects.filter(placa=placa).first() if placa else None
+        if not v:
+            return JsonResponse({"encontrado": False})
+        return JsonResponse({"encontrado": True, "marca": v.marca, "modelo": v.modelo})
 
 
 def _voltar(request, padrao):

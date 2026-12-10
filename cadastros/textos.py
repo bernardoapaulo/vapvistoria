@@ -24,12 +24,20 @@ def chave_de_comparacao(valor):
     return re.sub(r"\s+", " ", sem_acento).strip().lower()
 
 
-def canonico(modelo, campo, valor, excluir_pk=None):
+def padronizar_veiculo(valor):
+    """Marca e modelo: espaços e maiúsculas padronizados ("FIAT" e " fiat " viram "Fiat"); palavras com número ficam
+    em maiúsculas ("hb20" vira "HB20")."""
+    palavras = padronizar_nome_proprio(valor).split(" ")
+    return " ".join(p.upper() if any(c.isdigit() for c in p) else p for p in palavras if p)
+
+
+def canonico(modelo, campo, valor, excluir_pk=None, padronizar=None):
     """
     Padroniza o valor e, se já existir no banco o mesmo texto (ignorando maiúsculas e acentos), usa a grafia que já
     existe, para o filtro não mostrar "Serra" e "serra" como cidades diferentes.
     """
-    valor = padronizar_nome_proprio(valor)
+    padronizar = padronizar or padronizar_nome_proprio
+    valor = padronizar(valor)
     if not valor:
         return ""
     chave = chave_de_comparacao(valor)
@@ -38,6 +46,6 @@ def canonico(modelo, campo, valor, excluir_pk=None):
         existentes = existentes.exclude(pk=excluir_pk)
     candidatos = [e for e in existentes.values_list(campo, flat=True).distinct() if chave_de_comparacao(e) == chave]
     for existente in candidatos:
-        if padronizar_nome_proprio(existente) == existente:
+        if padronizar(existente) == existente:
             return existente
     return valor

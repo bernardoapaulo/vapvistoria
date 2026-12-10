@@ -66,7 +66,7 @@ class ValidacaoDosDadosTest(BaseVipTest):
     def test_capacitacao_nao_aparece_entre_os_servicos(self):
         self.client.force_login(self.admin)
         resposta = self.client.get(reverse("vip_novo"))
-        self.assertNotContains(resposta, "Curso")
+        self.assertNotContains(resposta, f">{self.curso.nome} — R$")      # o menu "Cursos" não conta: o serviço é que não pode ser oferecido
         self.assertContains(resposta, "VIP completo")
         self.assertEqual(self.criar_pelo_form(servico=self.curso.pk).status_code, 200)   # volta com erro
         self.assertEqual(RegistroVip.objects.count(), 0)

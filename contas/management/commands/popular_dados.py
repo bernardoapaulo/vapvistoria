@@ -10,15 +10,15 @@ from datetime import date
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 
-from agenda.dados_ficticios import gerar_agendamentos
+from agenda.dados_ficticios import gerar_agendamentos, gerar_compromissos
 from atendimentos.dados_ficticios import gerar_atendimentos
-from cadastros.dados_ficticios import gerar_turmas_e_alunos
+from cadastros.dados_ficticios import gerar_cursos_etapa_a, gerar_turmas_e_alunos
 from cadastros.models import Cliente, Veiculo
 from contas.permissoes import ADMINISTRADOR, FUNCIONARIO, criar_grupos
 from financeiro.dados_ficticios import gerar_categorias_novas, gerar_despesas
-from regravacoes.dados_ficticios import gerar_regravacoes
+from regravacoes.dados_ficticios import gerar_regravacoes, marcar_pendentes
 from repasse.dados_ficticios import gerar_repasses
-from servicos_rapidos.dados_ficticios import gerar_consultas_e_vistorias
+from servicos_rapidos.dados_ficticios import gerar_consultas_e_vistorias, preencher_marca_modelo
 from servicos.models import TipoServico
 from vip_preparacao.dados_ficticios import gerar_registros_vip
 
@@ -179,6 +179,10 @@ class Command(BaseCommand):
         if novos_alunos:
             self.stdout.write(f"{novos_alunos} alunos fictícios gerados em 4 turmas (alguns com certificado de exemplo).")
 
+        grandes = gerar_cursos_etapa_a(usuarios)
+        if grandes:
+            self.stdout.write(f"{grandes} alunos fictícios da turma grande (45 alunos) gerados; situações, empresas, identidades e comprovantes de exemplo preenchidos.")
+
         criados = gerar_atendimentos(usuarios, refazer=options["refazer_atendimentos"])
         if criados:
             self.stdout.write(f"{criados} atendimentos fictícios gerados.")
@@ -207,6 +211,10 @@ class Command(BaseCommand):
         else:
             self.stdout.write("Consultas e vistorias já existem; nada foi alterado (use --refazer-consultas para recriar).")
 
+        com_marca = preencher_marca_modelo()
+        if com_marca:
+            self.stdout.write(f"{com_marca} veículos de consultas e vistorias receberam marca e modelo fictícios.")
+
         reparos = gerar_repasses(usuarios)
         if reparos:
             self.stdout.write(f"{reparos} pequenos reparos fictícios gerados (pagos e a receber, repasses feitos e pendentes, um Vip misto).")
@@ -224,6 +232,14 @@ class Command(BaseCommand):
             self.stdout.write(f"{regravacoes} regravações fictícias geradas (com parceiros, técnicos, anexos e documentos de exemplo).")
         else:
             self.stdout.write("Regravações já existem; nada foi alterado (use --refazer-regravacoes para recriar).")
+
+        compromissos = gerar_compromissos(usuarios)
+        if compromissos:
+            self.stdout.write(f"{compromissos} compromissos livres fictícios criados na Agenda (as 7 tags padrão vêm da migração).")
+
+        pendentes = marcar_pendentes(usuarios)
+        if pendentes:
+            self.stdout.write(f"{pendentes} regravações fictícias marcadas como Pendentes.")
 
         self.stdout.write(self.style.SUCCESS("Dados fictícios criados."))
         self.stdout.write("Usuários de teste:")

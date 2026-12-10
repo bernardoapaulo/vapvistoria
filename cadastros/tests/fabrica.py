@@ -13,3 +13,12 @@ def criar_turma(nome="Turma de Teste", **extra):
 
 def criar_aluno(nome="Aluno Teste", celular="3", turma=None, **extra):
     return Aluno.objects.create(nome=nome, celular=celular, turma=turma or criar_turma(), **extra)
+
+
+def liberar_certificado(aluno):
+    """Deixa o certificado do aluno liberável: situação Aprovado e comprovante de pagamento anexado (registro de teste)."""
+    from cadastros.models import ComprovanteAluno
+    Aluno.objects.filter(pk=aluno.pk).update(situacao=Aluno.Situacao.APROVADO)
+    aluno.situacao = Aluno.Situacao.APROVADO
+    ComprovanteAluno.objects.get_or_create(aluno=aluno, defaults={
+        "arquivo": "comprovantes/teste.pdf", "content_type": "application/pdf", "tamanho": 10})

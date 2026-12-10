@@ -5,7 +5,7 @@ from django.utils.html import format_html
 
 from servicos.models import TipoServico
 
-from . import certificados
+from . import certificados, comprovantes, cursos
 from .models import Aluno, Cliente, Turma, Veiculo
 
 
@@ -30,7 +30,7 @@ class AlunoForm(forms.ModelForm):
     class Meta:
         model = Aluno
         fields = (
-            ["nome", "cpf", "email", "data_nascimento", "sexo", "celular", "endereco", "numero",
+            ["nome", "cpf", "identidade", "identidade_orgao", "empresa", "situacao", "email", "data_nascimento", "sexo", "celular", "endereco", "numero",
              "bairro", "cidade", "cep", "turma", "observacoes", "data_cadastro"]
             + [campo for campo, _ in Aluno.DOCUMENTOS]
         )
@@ -59,6 +59,8 @@ class AlunoForm(forms.ModelForm):
         atual = self.instance.turma_id if self.instance.pk else None
         self.fields["turma"].queryset = Turma.objects.filter(Q(provisoria=False) | Q(pk=atual)).order_by("-data_inicio", "nome")
         self.fields["turma"].empty_label = "Selecione a turma"
+        self.fields["situacao"].required = False
+        self.fields["situacao"].help_text = "Cancelado: o aluno sai das listas da turma (o cadastro continua)."
         # Autocompletar com os valores já usados (as listas são desenhadas no template, com os mesmos ids).
         self.fields["cidade"].widget.attrs.update({"list": "lista-cidades", "autocomplete": "off"})
         self.fields["bairro"].widget.attrs.update({"list": "lista-bairros", "autocomplete": "off"})
@@ -81,6 +83,10 @@ class AlunoForm(forms.ModelForm):
         base = [n for n in self.fields if n not in ordem]
         self.order_fields(base + ordem)
 
+    def clean_situacao(self):
+        """Em branco (cadastro antigo ou formulário sem o campo): mantém a situação atual ou começa como Inscrito."""
+        return self.cleaned_data.get("situacao") or (self.instance.situacao if self.instance.pk else Aluno.Situacao.INSCRITO)
+
     def save(self, commit=True):
         # Guarda os arquivos antigos para apagá-los do disco se forem trocados ou removidos.
         antigos = {}
@@ -101,8 +107,9 @@ class AlunoForm(forms.ModelForm):
 class TurmaForm(forms.ModelForm):
     class Meta:
         model = Turma
-        fields = ["nome", "curso", "curso_outro", "data_inicio", "data_termino", "datas_aproximadas", "dias_horario",
-                  "carga_horaria", "instrutor", "local", "vagas", "status", "observacoes"]
+        fields = ["nome", "curso", "curso_outro", "tipo_curso", "data_inicio", "data_termino", "datas_aproximadas",
+                  "datas_curso", "dias_horario", "horario_aulas", "horario_provas", "carga_horaria", "instrutor", "local",
+                  "vagas", "status", "observacoes"]
         widgets = {"data_inicio": _DataInput(), "data_termino": _DataInput(), "observacoes": forms.Textarea(attrs={"rows": 3})}
         error_messages = {
             "nome": {"required": "Informe o nome ou código da turma."},
@@ -120,6 +127,13 @@ class TurmaForm(forms.ModelForm):
     def clean_nome(self):
         return " ".join(self.cleaned_data["nome"].split())
 
+    def clean_datas_curso(self):
+        texto = (self.cleaned_data.get("datas_curso") or "").strip()
+        ruins = cursos.validar_datas(texto)
+        if ruins:
+            raise forms.ValidationError("Data inválida: " + ", ".join(ruins) + ". Use o formato 26/11/2026, separando por vírgula.")
+        return ", ".join(f"{d:%d/%m/%Y}" for d in cursos.ler_datas(texto))
+
     def clean(self):
         dados = super().clean()
         if not dados.get("curso") and not (dados.get("curso_outro") or "").strip():
@@ -136,6 +150,17 @@ class CertificadoForm(forms.Form):
     def clean_arquivo(self):
         arquivo = self.cleaned_data["arquivo"]
         self.dados = certificados.processar(arquivo)
+        return arquivo
+
+
+class ComprovanteForm(forms.Form):
+    arquivo = forms.FileField(
+        label="Arquivo do comprovante", error_messages={"required": "Escolha o arquivo do comprovante."},
+        help_text="PDF, JPEG ou PNG, até 5 MB.")
+
+    def clean_arquivo(self):
+        arquivo = self.cleaned_data["arquivo"]
+        self.dados = comprovantes.processar(arquivo)
         return arquivo
 
 

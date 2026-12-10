@@ -77,7 +77,7 @@ class AdministradorTest(BasePermissaoTest):
             self.assertEqual(self.client.get(self.urls()[nome]).status_code, 200, nome)
         pagina = self.client.get(reverse("aluno_lista"))
         self.assertContains(pagina, f'href="{reverse("turma_lista")}"')            # sub-aba Turmas
-        self.assertContains(pagina, 'aria-label="Seções de Alunos"')
+        self.assertContains(pagina, 'aria-label="Seções de Cursos"')
         self.assertContains(pagina, "Exportar CSV")
 
     def test_tem_as_permissoes_novas(self):
@@ -89,7 +89,7 @@ class AdministradorTest(BasePermissaoTest):
 
 class FuncionarioComModuloLiberadoTest(BasePermissaoTest):
     """Se um dia o módulo for liberado, as permissões finas continuam valendo (exportar segue só do Administrador)."""
-    @override_settings(ACESSO_POR_PERFIL={ADMINISTRADOR: "todos", FUNCIONARIO: ("clientes", "alunos")})
+    @override_settings(ACESSO_POR_PERFIL={ADMINISTRADOR: "todos", FUNCIONARIO: ("clientes", "cursos")})
     def test_exportar_continua_so_do_administrador(self):
         self.client.force_login(self.func)
         self.assertEqual(self.client.get(reverse("aluno_lista")).status_code, 200)

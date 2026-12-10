@@ -2,13 +2,16 @@
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect
+from django.utils import timezone
 from django.urls import reverse, reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 from django.views.generic import ListView
 
 from .crud import CriarCrud, DetalheCrud, EditarCrud, ExcluirCrud, PermissaoCrudMixin
+from . import comprovantes, cursos
 from .filtros import FiltroTurma, turmas_com_contagens, turmas_filtradas
 from .forms import TurmaForm
 from .models import Aluno, Turma
@@ -50,14 +53,31 @@ class TurmaDetalhe(DetalheCrud):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         u = self.request.user
-        alunos = list(self.object.alunos.select_related("certificado").order_by("nome"))
-        com_certificado = sum(1 for a in alunos if hasattr(a, "certificado"))
+        todos = list(self.object.alunos.select_related("certificado", "comprovante").order_by("nome"))
+        com_certificado = sum(1 for a in todos if hasattr(a, "certificado"))
+        # Filtros da lista da turma (situação e comprovante); os totais continuam sendo da turma inteira.
+        situacao = self.request.GET.get("situacao", "")
+        comprovante = self.request.GET.get("comprovante", "")
+        alunos = [a for a in todos
+                  if (not situacao or a.situacao == situacao)
+                  and (comprovante not in ("anexado", "pendente") or a.tem_comprovante == (comprovante == "anexado"))]
+        for a in alunos:
+            a.bloqueio_certificado = comprovantes.motivo_bloqueio_certificado(a)
+        dias = cursos.datas_da_turma(self.object)
         vagas = self.object.vagas
         ctx.update(
-            alunos=alunos, total_alunos=len(alunos), com_certificado=com_certificado,
-            pendentes=len(alunos) - com_certificado,
-            vagas_excedidas=max(len(alunos) - vagas, 0) if vagas else 0,
-            vagas_livres=max(vagas - len(alunos), 0) if vagas else None,
+            alunos=alunos, total_alunos=len(todos), total_filtrado=len(alunos), com_certificado=com_certificado,
+            pendentes=len(todos) - com_certificado,
+            situacoes=Aluno.Situacao.choices, f_situacao=situacao, f_comprovante=comprovante,
+            sem_comprovante=sum(1 for a in todos if not a.tem_comprovante),
+            dias_do_curso=[(d.isoformat(), f"{d:%d/%m/%Y}") for d in dias],
+            datas_texto=cursos.dias_por_extenso(dias) if dias else "",
+            pode_emitir=u.has_perm("cadastros.emitir_documento_turma"),
+            pode_comprovante=u.has_perm("cadastros.anexar_comprovante"),
+            hoje=timezone.localdate().isoformat(),
+            aprovados=sum(1 for a in todos if a.situacao == Aluno.Situacao.APROVADO),
+            vagas_excedidas=max(len(todos) - vagas, 0) if vagas else 0,
+            vagas_livres=max(vagas - len(todos), 0) if vagas else None,
             outras_turmas=Turma.objects.filter(provisoria=False).exclude(pk=self.object.pk).order_by("-data_inicio", "nome"),
             alunos_de_fora=Aluno.objects.exclude(turma=self.object).select_related("turma").order_by("nome"),
             pode_mover=u.has_perm("cadastros.change_aluno"),
@@ -152,3 +172,63 @@ class TurmaAlunoMover(_AcaoNaTurma):
             messages.success(request, f"{aluno.nome} foi movido para a turma {destino.nome}.")
             aviso_de_vagas(request, destino)
         return redirect(turma)
+
+
+# ---------- Documentos em PDF da turma (só o Administrador; CPF e identidade nunca vão para pasta pública) ----------
+class _DocumentoDaTurma(PermissionRequiredMixin, View):
+    """Gera o PDF na hora, sem gravar arquivo, com no-store, e registra quem emitiu (sem CPF, RG nem nomes)."""
+    permission_required = "cadastros.emitir_documento_turma"
+    http_method_names = ["get"]
+    tipo = None
+
+    def get(self, request, pk):
+        from regravacoes.models import ConfiguracaoEmpresa
+        turma = get_object_or_404(Turma, pk=pk)
+        cfg = ConfiguracaoEmpresa.obter()
+        faltam = cfg.faltando_para_cursos()
+        if faltam:
+            messages.error(request, f"Preencha na aba Empresa antes de emitir: {', '.join(faltam)}.")
+            return redirect(turma)
+        resposta = self.montar(request, turma, cfg)
+        if resposta is None:
+            return redirect(turma)
+        return resposta
+
+    def entregar(self, request, turma, conteudo, nome_arquivo, detalhe, total):
+        from .models import EmissaoDocumento
+        EmissaoDocumento.objects.create(turma=turma, tipo=self.tipo, detalhe=detalhe[:120], total_alunos=total, usuario=request.user)
+        resposta = HttpResponse(conteudo, content_type="application/pdf")
+        resposta["Content-Disposition"] = f'inline; filename="{nome_arquivo}"'
+        resposta["Cache-Control"] = "private, no-store"
+        resposta["X-Content-Type-Options"] = "nosniff"
+        return resposta
+
+
+class TurmaListaPresenca(_DocumentoDaTurma):
+    tipo = "presenca"
+
+    def montar(self, request, turma, cfg):
+        from . import cursos, pdfs_turma
+        dias = cursos.datas_da_turma(turma)
+        pedido = cursos.ler_datas(request.GET.get("dia", ""))
+        dia = pedido[0] if pedido else (dias[0] if dias else turma.data_inicio)
+        alunos = cursos.alunos_ativos(turma)
+        agora = timezone.localtime()
+        pdf = pdfs_turma.gerar_lista_presenca(turma, alunos, dia, cfg, agora)
+        return self.entregar(request, turma, pdf, f"lista-de-presenca-turma-{turma.pk}-{dia:%Y%m%d}.pdf", f"dia {dia:%d/%m/%Y}", len(alunos))
+
+
+class TurmaOficioAprovados(_DocumentoDaTurma):
+    tipo = "aprovados"
+
+    def montar(self, request, turma, cfg):
+        from . import cursos, pdfs_turma
+        pedido = cursos.ler_datas(request.GET.get("data", ""))
+        data = pedido[0] if pedido else timezone.localdate()
+        alunos = cursos.alunos_aprovados(turma)
+        if not alunos:
+            messages.error(request, "Nenhum aluno com a situação Aprovado nesta turma. Marque a situação dos alunos antes de emitir.")
+            return None
+        agora = timezone.localtime()
+        pdf = pdfs_turma.gerar_oficio_aprovados(turma, alunos, data, cfg, agora)
+        return self.entregar(request, turma, pdf, f"oficio-aprovados-turma-{turma.pk}.pdf", f"data do ofício {data:%d/%m/%Y}", len(alunos))

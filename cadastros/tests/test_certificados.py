@@ -15,7 +15,7 @@ from reportlab.pdfgen import canvas
 
 from cadastros import certificados
 from cadastros.models import CertificadoAluno, HistoricoCertificado
-from cadastros.tests.fabrica import criar_aluno, criar_turma
+from cadastros.tests.fabrica import criar_aluno, criar_turma, liberar_certificado
 from contas.permissoes import ADMINISTRADOR, FUNCIONARIO
 
 
@@ -130,6 +130,7 @@ class AnexarCertificadoTest(BaseCertificadoTest):
     def test_historico_registra_anexou_trocou_removeu_e_baixou(self):
         self.enviar(pdf_valido("um"))
         self.enviar(pdf_valido("dois"))
+        liberar_certificado(self.aluno)
         self.client.get(reverse("aluno_certificado_baixar", args=[self.aluno.pk]))
         self.client.post(reverse("aluno_certificado_remover", args=[self.aluno.pk]))
         acoes = list(HistoricoCertificado.objects.order_by("id").values_list("acao", "usuario__username"))
@@ -143,6 +144,7 @@ class AnexarCertificadoTest(BaseCertificadoTest):
 class BaixarCertificadoTest(BaseCertificadoTest):
     def test_download_com_nome_legivel(self):
         self.enviar(pdf_valido())
+        liberar_certificado(self.aluno)
         resposta = self.client.get(reverse("aluno_certificado_baixar", args=[self.aluno.pk]))
         self.assertEqual(resposta.status_code, 200)
         self.assertTrue(resposta["Content-Disposition"].startswith("attachment;"))
@@ -166,6 +168,7 @@ class BaixarCertificadoTest(BaseCertificadoTest):
 
     def test_arquivo_sumido_do_disco_da_404_sem_quebrar(self):
         self.enviar(pdf_valido())
+        liberar_certificado(self.aluno)
         CertificadoAluno.objects.get().arquivo.storage.delete(CertificadoAluno.objects.get().arquivo.name)
         self.assertEqual(self.client.get(reverse("aluno_certificado_baixar", args=[self.aluno.pk])).status_code, 404)
 
