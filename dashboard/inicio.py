@@ -21,7 +21,7 @@ from django.utils import timezone
 
 from agenda.models import Agendamento
 from atendimentos.models import Atendimento
-from financeiro import services as financeiro
+from financeiro import repasse, services as financeiro
 from regravacoes.models import RegistroRegravacao
 from vip_preparacao.models import RegistroVip
 
@@ -135,6 +135,8 @@ def caixas_da_pagina_inicial(usuario, hoje=None):
         caixas["devedores"] = resumo_devedores(hoje=hoje)
         caixas["a_receber"] = a_receber(hoje)
         caixas["pode_receber"] = usuario.has_perm("financeiro.add_recebimento")
+        if usuario.has_perm("financeiro.registrar_repasse"):
+            caixas["a_repassar"] = {"total": repasse.total_a_repassar()}
     if usuario.has_perm("agenda.view_agendamento"):
         caixas["agendados"] = agendados()
     if usuario.has_perm("atendimentos.view_atendimento"):

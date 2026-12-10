@@ -19,7 +19,8 @@ from . import permissoes
 MODULOS = {
     "clientes": ("/clientes/",),
     "alunos": ("/alunos/",),
-    "veiculos": ("/veiculos/",),
+    "veiculos": ("/veiculos/",),            # cadastro de veículos (a aba "Veículos" virou "Repasse Serviços")
+    "repasse": ("/repasse-servicos/",),
     "servicos": ("/servicos/",),
     "atendimentos": ("/atendimentos/",),
     "agenda": ("/agenda/",),

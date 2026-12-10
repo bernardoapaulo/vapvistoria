@@ -68,6 +68,7 @@ INSTALLED_APPS = [
     "vip_preparacao",
     "regravacoes",
     "servicos_rapidos",
+    "repasse",
 ]
 
 MIDDLEWARE = [

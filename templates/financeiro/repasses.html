@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% load static financeiro_extras %}
+{% block titulo %}Repasses a pagar{% endblock %}
+{% block conteudo %}
+  <div class="cabecalho-pagina">
+    <h1>Repasses a pagar</h1>
+    <a class="btn btn--secundario" href="{% url 'repasse_lista' %}">Repasse Serviços</a>
+  </div>
+  {% include "partials/abas_financeiro.html" %}
+
+  <p class="campo__ajuda">Parte dos pequenos reparos que é {% if config.empresa_nome %}de <strong>{{ config.empresa_nome }}</strong>{% else %}da empresa terceirizada{% endif %}. Não é receita nem despesa da VAP: aqui o repasse fica "A repassar" até ser pago; no fluxo de caixa ele aparece como saída na data do pagamento.</p>
+
+  <div class="faixas">
+    <div class="faixa"><span>A repassar</span><strong>{{ total_a_repassar|moeda }}</strong></div>
+    <div class="faixa"><span>Repassado neste mês</span><strong>{{ total_repassado_mes|moeda }}</strong></div>
+  </div>
+
+  <form method="get" class="cartao filtros nao-imprimir">
+    <div class="filtros__grade">
+      <div class="campo"><label for="id_q">Busca</label><input type="search" name="q" id="id_q" value="{{ filtro.q.value|default:'' }}" placeholder="Placa ou cliente"></div>
+      <div class="campo"><label for="id_situacao">Situação</label>
+        <select name="situacao" id="id_situacao">
+          <option value="a_repassar" {% if situacao == "a_repassar" %}selected{% endif %}>A repassar</option>
+          <option value="repassado" {% if situacao == "repassado" %}selected{% endif %}>Repassado</option>
+          <option value="todos" {% if situacao == "todos" %}selected{% endif %}>Todos</option>
+        </select></div>
+    </div>
+    <div class="acoes"><button type="submit" class="btn">Filtrar</button><a class="btn btn--secundario" href="{% url 'repasses_a_pagar' %}">Limpar</a></div>
+  </form>
+
+  <form method="post" action="{% url 'repasse_repassar' %}" id="f-repassar" class="cartao filtros nao-imprimir">
+    {% csrf_token %}
+    <div class="filtros__grade">
+      <div class="campo"><label for="rp-data">Data do repasse</label><input type="date" name="data" id="rp-data" value="{{ hoje|date:'Y-m-d' }}" max="{{ hoje|date:'Y-m-d' }}" required></div>
+      <div class="campo"><label for="rp-forma">Forma de pagamento</label>
+        <select name="forma" id="rp-forma" required><option value="">Selecione...</option>{% for v, r in formas %}<option value="{{ v }}">{{ r }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="acoes"><button type="submit" class="btn">Marcar selecionados como repassados</button></div>
+  </form>
+
+  <div class="cartao tabela-wrap">
+    {% if object_list %}
+    <table class="responsiva">
+      <thead><tr>
+        <th><input type="checkbox" data-marcar-todos aria-label="Marcar todos desta página"></th>
+        <th>Recebido em</th><th>Placa</th><th>Serviço</th><th class="numero">Valor recebido</th><th class="numero">VAP</th><th class="numero">A repassar</th><th>Situação</th><th></th>
+      </tr></thead>
+      <tbody>
+        {% for p in object_list %}
+        {% with a=p.recebimento.atendimento %}
+        <tr>
+          <td data-rotulo="Marcar">{% if not p.repassado_em %}<input type="checkbox" name="ids" value="{{ p.pk }}" form="f-repassar" aria-label="Marcar repasse de {{ p.valor_repasse|moeda }} ({{ a.veiculo.placa }})">{% endif %}</td>
+          <td data-rotulo="Recebido em">{{ p.recebimento.data|date:"d/m/Y" }}</td>
+          <td data-rotulo="Placa"><span class="placa">{{ a.veiculo.placa|default:"—" }}</span></td>
+          <td data-rotulo="Serviço">{{ a.tipo_servico.nome }}</td>
+          <td data-rotulo="Valor recebido" class="numero">{{ p.recebimento.valor|moeda }}</td>
+          <td data-rotulo="VAP" class="numero">{{ p.valor_vap|moeda }}</td>
+          <td data-rotulo="A repassar" class="numero"><strong>{{ p.valor_repasse|moeda }}</strong></td>
+          <td data-rotulo="Situação">{% if p.repassado_em %}<span class="etiqueta etiqueta--pagto-pago">Repassado em {{ p.repassado_em|date:"d/m/Y" }} ({{ p.get_forma_repasse_display }}{% if p.repassado_por %}, {{ p.repassado_por.get_username }}{% endif %})</span>{% else %}<span class="etiqueta etiqueta--pagto-pendente">A repassar</span>{% endif %}</td>
+          <td>{% if p.repassado_em %}
+            <form method="post" action="{% url 'repasse_estornar' p.pk %}" class="recebimento-rapido">
+              {% csrf_token %}
+              <input type="text" name="motivo" placeholder="Motivo do estorno" aria-label="Motivo do estorno do repasse" required minlength="3" maxlength="300">
+              <button type="submit" class="btn btn--secundario btn--pequeno">Estornar repasse</button>
+            </form>{% endif %}</td>
+        </tr>
+        {% endwith %}
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <p class="vazio">Nenhum repasse {% if situacao == "a_repassar" %}a pagar{% else %}encontrado{% endif %}.</p>
+    {% endif %}
+  </div>
+  {% include "partials/paginacao.html" %}
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/repasses.js' %}"></script>{% endblock %}

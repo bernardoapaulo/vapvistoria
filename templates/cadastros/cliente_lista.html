@@ -3,7 +3,10 @@
 {% block conteudo %}
   <div class="cabecalho-pagina">
     <h1>Clientes</h1>
-    {% if perms.cadastros.add_cliente %}<a class="btn" href="{% url 'cliente_novo' %}">Novo cliente</a>{% endif %}
+    <div class="acoes">
+      {% if modulos.veiculos and perms.cadastros.view_veiculo %}<a class="btn btn--secundario" href="{% url 'veiculo_lista' %}">Veículos cadastrados</a>{% endif %}
+      {% if perms.cadastros.add_cliente %}<a class="btn" href="{% url 'cliente_novo' %}">Novo cliente</a>{% endif %}
+    </div>
   </div>
 
   <form method="get" class="busca">

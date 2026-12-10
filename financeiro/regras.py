@@ -18,6 +18,7 @@ from atendimentos import historico
 from atendimentos.models import Atendimento
 from dashboard.periodos import primeiro_dia_meses_atras
 
+from . import repasse
 from .dinheiro import ZERO, centavos, reais
 from .models import Despesa, FechamentoMes, Recebimento, RegistroAuditoria
 
@@ -130,6 +131,7 @@ def registrar_recebimento(atendimento, valor, data, forma, observacao, usuario):
     r = Recebimento.objects.create(
         atendimento=a, valor=valor, data=data, forma=forma, observacao=(observacao or "").strip(),
         criado_por=usuario, alterado_por=usuario)
+    repasse.criar_parcela(r)                      # pequenos reparos: divide VAP x terceirizada (idempotente)
     recalcular_pagamento(a)
     historico.registrar_pagamento(
         a, antes, f"recebimento de {reais(valor)} via {r.get_forma_display()} em {data:%d/%m/%Y}", usuario)
@@ -149,6 +151,7 @@ def estornar_recebimento(recebimento, motivo, usuario):
     if len(motivo) < 3:
         raise ValidationError("Informe o motivo do estorno.")
     exigir_mes_aberto(r.data, acao="estornar recebimentos")
+    repasse.exigir_recebimento_estornavel(r)
 
     a = r.atendimento
     antes = historico.estado(a)["pagamento"]
@@ -170,6 +173,7 @@ def editar_recebimento(recebimento, valor, data, forma, observacao, usuario):
     valor = centavos(valor)
     _validar_valor_e_data(valor, data)
     exigir_mes_aberto(r.data, data, acao="editar recebimentos")
+    repasse.exigir_recebimento_editavel(r, valor)
 
     a = Atendimento.objects.select_for_update().get(pk=r.atendimento_id)
     outros = a.recebimentos.validos().exclude(pk=r.pk).aggregate(t=Sum("valor"))["t"] or ZERO
@@ -186,6 +190,7 @@ def editar_recebimento(recebimento, valor, data, forma, observacao, usuario):
     mudancas = descrever_mudancas(antes, depois)
     if mudancas:
         auditar(Entidade.RECEBIMENTO, r.pk, "alterado", mudancas, usuario)
+        repasse.recalcular_parcela(r, usuario)
         recalcular_pagamento(a)
         if antes["valor"] != depois["valor"]:
             historico.registrar_pagamento(

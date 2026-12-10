@@ -17,6 +17,10 @@
       <div><dt>Valor</dt><dd><strong>{{ object.valor|moeda }}</strong></dd></div>
       <div><dt>Data do recebimento</dt><dd>{{ object.data|date:"d/m/Y" }}</dd></div>
       <div><dt>Forma de pagamento</dt><dd>{{ object.get_forma_display }}</dd></div>
+      {% if object.repasse %}
+      <div><dt>Receita da VAP ({{ object.repasse.percentual_vap|floatformat:"-2" }}%)</dt><dd><strong>{{ object.repasse.valor_vap|moeda }}</strong></dd></div>
+      <div><dt>A repassar à empresa terceirizada</dt><dd>{{ object.repasse.valor_repasse|moeda }} — {% if object.repasse.repassado_em %}repassado em {{ object.repasse.repassado_em|date:"d/m/Y" }}{% else %}ainda a repassar{% endif %}</dd></div>
+      {% endif %}
       <div><dt>Atendimento</dt><dd><a href="{{ object.atendimento.get_absolute_url }}">#{{ object.atendimento.pk }} · {{ object.atendimento.tipo_servico.nome }}</a></dd></div>
       <div><dt>{% if object.atendimento.cliente %}Cliente{% else %}Aluno{% endif %}</dt><dd>{% if object.atendimento.cliente %}<a href="{{ object.atendimento.cliente.get_absolute_url }}">{{ object.atendimento.cliente.nome }}</a>{% else %}{{ object.atendimento.pessoa_nome }}{% endif %}</dd></div>
       <div><dt>Observação</dt><dd>{{ object.observacao|default:"—" }}</dd></div>

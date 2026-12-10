@@ -15,7 +15,7 @@ import uuid
 from decimal import Decimal
 
 from django.conf import settings
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 from django.urls import reverse
@@ -258,6 +258,7 @@ class RegistroAuditoria(models.Model):
         RECEBIMENTO = "recebimento", "Recebimento"
         DESPESA = "despesa", "Despesa"
         MES = "mes", "Mês"
+        REPASSE = "repasse", "Repasse"
 
     entidade = models.CharField("entidade", max_length=12, choices=Entidade.choices)
     objeto_id = models.PositiveIntegerField("objeto")
@@ -277,3 +278,68 @@ class RegistroAuditoria(models.Model):
 
     def __str__(self):
         return f"{self.get_entidade_display()} {self.objeto_id}: {self.acao}"
+
+
+# ---------- Repasse (pequenos reparos: parte do dinheiro é de uma empresa terceirizada) ----------
+class ConfiguracaoRepasse(models.Model):
+    """Configuração do repasse (uma linha só). O percentual NUNCA fica fixo no código: o padrão é 20% para a VAP."""
+
+    percentual_vap = models.DecimalField(
+        "percentual que fica com a VAP (%)", max_digits=5, decimal_places=2, default=Decimal("20.00"),
+        validators=[MinValueValidator(Decimal("0.00"), "O percentual não pode ser negativo."),
+                    MaxValueValidator(Decimal("100.00"), "O percentual não pode passar de 100.")],
+        help_text="O restante (100% menos este valor) é repassado à empresa terceirizada. "
+                  "Mudar aqui vale só para os próximos pagamentos: o histórico não muda.")
+    empresa_nome = models.CharField("empresa terceirizada (nome)", max_length=150, blank=True,
+                                    help_text="Opcional. Aparece nos textos e nas exportações.")
+
+    class Meta:
+        verbose_name = "configuração do repasse"
+        verbose_name_plural = "configuração do repasse"
+
+    def __str__(self):
+        return "Configuração do repasse"
+
+    @property
+    def percentual_repasse(self):
+        return Decimal("100.00") - self.percentual_vap
+
+    @classmethod
+    def obter(cls):
+        return cls.objects.get_or_create(pk=1)[0]
+
+
+class RepasseRecebimento(models.Model):
+    """
+    Divisão (snapshot) de UM recebimento de pequeno reparo: quanto é da VAP e quanto é da empresa terceirizada,
+    com o percentual vigente no momento do pagamento. Mudar o percentual depois não altera este registro.
+    O recebimento continua guardando o dinheiro que entrou (100%); a receita da VAP é `valor_vap`.
+    """
+
+    recebimento = models.OneToOneField(Recebimento, verbose_name="recebimento", on_delete=models.CASCADE, related_name="repasse")
+    percentual_vap = models.DecimalField("percentual da VAP aplicado (%)", max_digits=5, decimal_places=2)
+    valor_vap = models.DecimalField("valor da VAP (R$)", max_digits=10, decimal_places=2)
+    valor_repasse = models.DecimalField("valor a repassar (R$)", max_digits=10, decimal_places=2)
+
+    repassado_em = models.DateField("data do repasse", null=True, blank=True)
+    forma_repasse = models.CharField("forma de pagamento do repasse", max_length=15, choices=FormaPagamento.choices, blank=True)
+    repassado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name="repassado por", null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="+", editable=False)
+    criado_em = models.DateTimeField("criado em", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "repasse de recebimento"
+        verbose_name_plural = "repasses de recebimentos"
+        ordering = ["-id"]
+        indexes = [models.Index(fields=["repassado_em"])]
+        constraints = [
+            models.CheckConstraint(condition=Q(valor_vap__gte=0) & Q(valor_repasse__gte=0), name="repasse_valores_nao_negativos")]
+        permissions = [("registrar_repasse", "Pode ver e registrar repasses a terceiros")]
+
+    def __str__(self):
+        return f"Repasse do recebimento #{self.recebimento_id}"
+
+    @property
+    def repassado(self):
+        return self.repassado_em is not None

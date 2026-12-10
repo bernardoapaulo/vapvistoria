@@ -17,6 +17,7 @@ from cadastros.models import Cliente, Veiculo
 from contas.permissoes import ADMINISTRADOR, FUNCIONARIO, criar_grupos
 from financeiro.dados_ficticios import gerar_categorias_novas, gerar_despesas
 from regravacoes.dados_ficticios import gerar_regravacoes
+from repasse.dados_ficticios import gerar_repasses
 from servicos_rapidos.dados_ficticios import gerar_consultas_e_vistorias
 from servicos.models import TipoServico
 from vip_preparacao.dados_ficticios import gerar_registros_vip
@@ -205,6 +206,12 @@ class Command(BaseCommand):
             self.stdout.write(f"{rapidos} consultas e vistorias cautelares fictícias geradas (pagas e a receber, com devedores).")
         else:
             self.stdout.write("Consultas e vistorias já existem; nada foi alterado (use --refazer-consultas para recriar).")
+
+        reparos = gerar_repasses(usuarios)
+        if reparos:
+            self.stdout.write(f"{reparos} pequenos reparos fictícios gerados (pagos e a receber, repasses feitos e pendentes, um Vip misto).")
+        else:
+            self.stdout.write("Pequenos reparos de repasse já existem; nada foi alterado.")
 
         registros = gerar_registros_vip(usuarios, refazer=options["refazer_vip"])
         if registros:

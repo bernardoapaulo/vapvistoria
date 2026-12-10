@@ -135,10 +135,10 @@ def gerar_categorias_novas(usuarios):
     admin, hoje, criadas = usuarios[0], timezone.localdate(), 0
     for nome, despesas in CATEGORIAS_NOVAS:
         categoria, _ = CategoriaDespesa.objects.get_or_create(nome=nome)
+        if categoria.despesas.exists():       # já gerado antes (as datas andam com o calendário)
+            continue
         for descricao, valor, dias_atras in despesas:
             vencimento = hoje - timedelta(days=dias_atras)
-            if Despesa.objects.filter(descricao=descricao, categoria=categoria, vencimento=vencimento).exists():
-                continue
             pago = dias_atras > 20
             Despesa.objects.create(
                 descricao=descricao, categoria=categoria, valor=Decimal(valor), vencimento=vencimento,

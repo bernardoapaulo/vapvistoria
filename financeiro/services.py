@@ -21,6 +21,7 @@ DEFINIÇÕES
 - Saldo previsto para 30 dias = a receber com vencimento até hoje+30 (inclui o vencido) - a pagar
   com vencimento até hoje+30 (inclui o vencido). Não há saldo inicial de conta: o saldo acumulado
   do fluxo de caixa parte de zero no início do período.
+- REPASSE (pequenos reparos): só a parte da VAP é receita (ver financeiro/repasse.py); o fluxo de caixa é o caixa real.
 - Faturamento (dashboard de desempenho) ≠ dinheiro recebido: o faturamento conta o serviço
   concluído, mesmo se o cliente ainda não pagou; o financeiro conta o dinheiro que entrou. A tela
   mostra os dois lado a lado (`conciliacao`).
@@ -36,6 +37,7 @@ from dashboard import periodos, services as dash
 from dashboard.periodos import Periodo
 from servicos.models import TipoServico
 
+from . import repasse
 from .dinheiro import ZERO
 from .models import Despesa, FormaPagamento, Recebimento
 
@@ -48,7 +50,13 @@ def _soma(qs, campo="valor"):
 
 # ---------- Caixa ----------
 def total_recebido(periodo):
-    return _soma(Recebimento.objects.validos().no_periodo(periodo.inicio, periodo.fim))
+    """RECEITA da VAP no período: dinheiro recebido menos a parte de terceiros (repasse dos pequenos reparos)."""
+    return repasse.receita_vap(Recebimento.objects.validos().no_periodo(periodo.inicio, periodo.fim))
+
+
+def total_de_terceiros(periodo):
+    """Dinheiro que entrou no período mas é da empresa terceirizada (não é receita)."""
+    return repasse.valor_de_terceiros(Recebimento.objects.validos().no_periodo(periodo.inicio, periodo.fim))
 
 
 def total_pago(periodo):
@@ -62,7 +70,8 @@ def margem(resultado, recebido):
 def resultado_do_periodo(periodo):
     recebido, pago = total_recebido(periodo), total_pago(periodo)
     resultado = recebido - pago
-    return {"recebido": recebido, "pago": pago, "resultado": resultado, "margem": margem(resultado, recebido)}
+    return {"recebido": recebido, "pago": pago, "resultado": resultado, "margem": margem(resultado, recebido),
+            "terceiros": total_de_terceiros(periodo)}
 
 
 # ---------- A receber (competência) ----------
@@ -169,23 +178,35 @@ def projecao_30_dias(hoje=None):
 
 # ---------- Fluxo de caixa ----------
 def fluxo_de_caixa(periodo, agrupar="dia"):
-    """Entradas, saídas e saldo acumulado (a partir de zero no início do período), por dia ou por mês."""
+    """
+    CAIXA REAL: entradas = todo o dinheiro que entrou (inclusive a parte de terceiros dos pequenos reparos);
+    saídas = despesas pagas + repasses pagos à empresa terceirizada. Saldo acumulado a partir de zero no início do período.
+    Os repasses não são despesa nem receita (ficam em coluna própria); por isso nada é contado duas vezes.
+    """
     recebimentos = Recebimento.objects.validos().no_periodo(periodo.inicio, periodo.fim)
     despesas = Despesa.objects.pagas().filter(data_pagamento__gte=periodo.inicio, data_pagamento__lte=periodo.fim)
+    repasses = repasse.repassado_no_periodo(periodo)
     if agrupar == "mes":
         entradas = recebimentos.annotate(g=TruncMonth("data")).values("g").annotate(t=Sum("valor")).order_by()
         saidas = despesas.annotate(g=TruncMonth("data_pagamento")).values("g").annotate(t=Sum("valor")).order_by()
+        repassados = repasses.annotate(g=TruncMonth("repassado_em")).values("g").annotate(t=Sum("valor_repasse")).order_by()
     else:
         entradas = recebimentos.values(g=F("data")).annotate(t=Sum("valor")).order_by()
         saidas = despesas.values(g=F("data_pagamento")).annotate(t=Sum("valor")).order_by()
+        repassados = repasses.values(g=F("repassado_em")).annotate(t=Sum("valor_repasse")).order_by()
     e, s = {r["g"]: r["t"] for r in entradas}, {r["g"]: r["t"] for r in saidas}
+    rp = {r["g"]: r["t"] for r in repassados}
     linhas, acumulado = [], ZERO
-    for chave in sorted(set(e) | set(s)):
-        entrada, saida = e.get(chave, ZERO), s.get(chave, ZERO)
+    for chave in sorted(set(e) | set(s) | set(rp)):
+        entrada, repassado = e.get(chave, ZERO), rp.get(chave, ZERO)
+        saida = s.get(chave, ZERO) + repassado
         acumulado += entrada - saida
-        linhas.append({"data": chave, "entradas": entrada, "saidas": saida, "saldo": entrada - saida, "acumulado": acumulado})
+        linhas.append({"data": chave, "entradas": entrada, "saidas": saida, "repasses": repassado,
+                       "saldo": entrada - saida, "acumulado": acumulado})
     total_e, total_s = sum((l["entradas"] for l in linhas), ZERO), sum((l["saidas"] for l in linhas), ZERO)
-    return {"linhas": linhas, "total_entradas": total_e, "total_saidas": total_s, "saldo": total_e - total_s}
+    return {"linhas": linhas, "total_entradas": total_e, "total_saidas": total_s, "saldo": total_e - total_s,
+            "total_repasses": sum((l["repasses"] for l in linhas), ZERO),
+            "terceiros_recebido": total_de_terceiros(periodo)}
 
 
 # ---------- Séries e distribuições ----------
@@ -195,9 +216,9 @@ def serie_mensal(n=12):
     fim = periodos.primeiro_dia_meses_atras(meses[-1], -1) - timedelta(days=1)
     pos = {m: i for i, m in enumerate(meses)}
     entradas, saidas = [ZERO] * n, [ZERO] * n
-    for r in (Recebimento.objects.validos().no_periodo(meses[0], fim)
-              .annotate(m=TruncMonth("data")).values("m").annotate(t=Sum("valor")).order_by()):
-        entradas[pos[r["m"]]] = r["t"]
+    for r in (Recebimento.objects.validos().no_periodo(meses[0], fim)          # receita da VAP (sem a parte de terceiros)
+              .annotate(m=TruncMonth("data")).values("m").annotate(t=Sum("valor"), rep=Sum("repasse__valor_repasse")).order_by()):
+        entradas[pos[r["m"]]] = r["t"] - (r["rep"] or ZERO)
     for r in (Despesa.objects.pagas().filter(data_pagamento__gte=meses[0], data_pagamento__lte=fim)
               .annotate(m=TruncMonth("data_pagamento")).values("m").annotate(t=Sum("valor")).order_by()):
         saidas[pos[r["m"]]] = r["t"]
@@ -222,12 +243,12 @@ def recebimentos_por_forma(periodo):
 
 
 def receita_por_categoria(periodo):
-    """Dinheiro recebido por categoria de serviço do atendimento (caixa)."""
+    """Receita da VAP por categoria de serviço do atendimento (caixa; pequenos reparos só com a parte da VAP)."""
     valores = {c: ZERO for c in Categoria.values}
     qs = (Recebimento.objects.validos().no_periodo(periodo.inicio, periodo.fim)
-          .values("atendimento__tipo_servico__categoria").annotate(t=Sum("valor")).order_by())
+          .values("atendimento__tipo_servico__categoria").annotate(t=Sum("valor"), rep=Sum("repasse__valor_repasse")).order_by())
     for r in qs:
-        valores[r["atendimento__tipo_servico__categoria"]] = r["t"]
+        valores[r["atendimento__tipo_servico__categoria"]] = r["t"] - (r["rep"] or ZERO)
     return valores
 
 
@@ -236,7 +257,7 @@ def margem_por_servico(periodo):
     filtros = dash.Filtros(periodo)
     receita = (
         dash.realizados(dash.no_periodo(dash.atendimentos_base(filtros), periodo))
-        .values("tipo_servico_id", "tipo_servico__nome").annotate(t=Sum(dash.VALOR_FINAL)).order_by()
+        .values("tipo_servico_id", "tipo_servico__nome").annotate(t=Sum(dash.valor_receita())).order_by()
     )
     diretas = (
         Despesa.objects.filter(tipo_servico__isnull=False, vencimento__gte=periodo.inicio, vencimento__lte=periodo.fim)
@@ -284,6 +305,7 @@ def painel(periodo, hoje=None):
             "margem": dash.variacao_pontos(atual["margem"], antes["margem"]),
         },
         "a_receber": total_receber,
+        "a_repassar": repasse.total_a_repassar(),
         "a_receber_atrasado": _soma(receber.filter(data_atendimento__lt=hoje), "saldo"),
         "a_pagar": total_pagar,
         "a_pagar_vencido": _soma(pagar.filter(vencimento__lt=hoje)),

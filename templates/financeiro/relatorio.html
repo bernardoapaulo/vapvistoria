@@ -30,7 +30,7 @@
       <div class="tabela-wrap"><table>
         <thead><tr><th>Categoria</th><th class="numero">Recebido</th></tr></thead>
         <tbody>{% for rotulo, valor in r.receitas %}<tr><td>{{ rotulo }}</td><td class="numero">{{ valor|moeda }}</td></tr>{% endfor %}</tbody>
-        <tfoot><tr class="tabela-totais"><td>Total recebido</td><td class="numero">{{ r.recebido|moeda }}</td></tr></tfoot>
+        <tfoot><tr class="tabela-totais"><td>Total da receita (VAP)</td><td class="numero">{{ r.recebido|moeda }}</td></tr></tfoot>
       </table></div>
     </section>
 
@@ -49,7 +49,7 @@
     <section class="cartao relatorio__secao">
       <h2>Resultado</h2>
       <div class="resumo-valores">
-        <div><span>Recebido</span><strong class="valor--entrada">{{ r.recebido|moeda }}</strong></div>
+        <div><span>Receita (VAP)</span><strong class="valor--entrada">{{ r.recebido|moeda }}</strong></div>
         <div><span>Despesas pagas</span><strong class="valor--saida">{{ r.pago|moeda }}</strong></div>
         <div><span>Resultado</span><strong>{{ r.resultado|moeda }}</strong></div>
         <div><span>Margem</span><strong>{{ r.margem|porcento }}</strong></div>

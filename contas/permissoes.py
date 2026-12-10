@@ -24,7 +24,7 @@ FUNCIONARIO = "Funcionário"
 # ---------------------------------------------------------------------------------------------------------------
 # CENTRAL DE ACESSO: quais módulos cada perfil ENXERGA (menu, página inicial, links e bloqueio no servidor leem daqui).
 # Módulos: inicio, clientes, alunos, veiculos, servicos, atendimentos, agenda, dashboard, financeiro, vip, regravacoes,
-# consultas, vistoria_cautelar, admin. (Consultas e Vistoria Cautelar: só o Administrador; para liberar ao Funcionário
+# consultas, vistoria_cautelar, repasse (aba "Repasse Serviços": só o Administrador), admin. (Consultas e Vistoria Cautelar: só o Administrador; para liberar ao Funcionário
 # acrescente "consultas" e/ou "vistoria_cautelar" abaixo. O valor continua bloqueado para ele: só quem tem
 # `atendimentos.alterar_valor` o altera.)
 # Para liberar de novo um módulo ao Funcionário, acrescente o nome dele na lista abaixo (ex.: "agenda"): é só isso.
@@ -90,6 +90,9 @@ def criar_grupos():
         + _permissoes_do_app("financeiro", "despesa", TODAS)
         + _permissoes_do_app("financeiro", "categoriadespesa", TODAS)
         + _permissoes_do_app("financeiro", "fechamentomes", ["view"], ["fechar_mes"])
+        # Repasse dos pequenos reparos (aba "Repasse Serviços", repasses a pagar e configuração do percentual): só o Administrador
+        + _permissoes_do_app("financeiro", "repasserecebimento", ["view"], ["registrar_repasse"])
+        + _permissoes_do_app("financeiro", "configuracaorepasse", ["view", "change"])
         + _permissoes_do_app("vip_preparacao", "registrovip", TODAS, VIP_EXTRAS_ADMINISTRADOR)
         # Usuários: o Administrador cadastra login e senha e escolhe o perfil em /admin/ (sem excluir; ver contas/admin.py)
         # Regravações: tudo (por padrão o módulo só aparece para o Administrador)

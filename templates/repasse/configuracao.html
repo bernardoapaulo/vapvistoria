@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block titulo %}Configuração do repasse{% endblock %}
+{% block conteudo %}
+  <div class="cabecalho-pagina">
+    <h1>Configuração do repasse</h1>
+    <a class="btn btn--secundario" href="{% url 'repasse_lista' %}">Voltar</a>
+  </div>
+  <form method="post" class="cartao" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="erro-geral">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="campos">
+      {% include "vip_preparacao/campo.html" with campo=form.percentual_vap %}
+      {% include "vip_preparacao/campo.html" with campo=form.empresa_nome %}
+    </div>
+    <p class="campo__ajuda">Hoje: {{ form.instance.percentual_vap|floatformat:"-2" }}% VAP e {{ form.instance.percentual_repasse|floatformat:"-2" }}% repasse. Mudar o percentual vale só para os próximos pagamentos; os já registrados guardam o percentual da época.</p>
+    <div class="acoes">
+      <button type="submit" class="btn">Salvar</button>
+      <a class="btn btn--secundario" href="{% url 'repasse_lista' %}">Cancelar</a>
+    </div>
+  </form>
+{% endblock %}

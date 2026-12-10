@@ -25,6 +25,7 @@
 
   <div class="indicadores">
     {% if caixas.a_receber %}<a class="indicador" href="{% url 'contas_receber' %}"><span class="indicador__titulo">A Receber</span><strong>{{ caixas.a_receber.total|moeda }}</strong>{{ caixas.a_receber.quantidade }} serviço{{ caixas.a_receber.quantidade|pluralize }} em aberto</a>{% endif %}
+    {% if caixas.a_repassar %}<a class="indicador" href="{% url 'repasses_a_pagar' %}"><span class="indicador__titulo">A Repassar (terceiros)</span><strong>{{ caixas.a_repassar.total|moeda }}</strong>pequenos reparos: parte da empresa terceirizada</a>{% endif %}
     {% if caixas.agendados %}<a class="indicador" href="{% url 'agenda_calendario' %}"><span class="indicador__titulo">Agendados (hoje e próximos {{ caixas.agendados.dias }} dias)</span><strong>{{ caixas.agendados.total }}</strong>{{ caixas.agendados.hoje|length }} hoje, {{ caixas.agendados.proximos|length }} nos próximos dias</a>{% endif %}
     {% if caixas.a_realizar %}<a class="indicador" href="{% url 'atendimento_lista' %}"><span class="indicador__titulo">A Realizar</span><strong>{{ caixas.a_realizar.total }}</strong>solicitados ou em andamento</a>{% endif %}
   </div>

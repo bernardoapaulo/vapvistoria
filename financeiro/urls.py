@@ -1,6 +1,7 @@
 from django.urls import path
 
 from . import views as v
+from . import views_repasse as vr
 
 urlpatterns = [
     path("", v.FinanceiroDashboard.as_view(), name="financeiro"),
@@ -8,6 +9,11 @@ urlpatterns = [
     path("devedores/", v.Devedores.as_view(), name="devedores"),
     path("pagar/", v.ContasPagar.as_view(), name="contas_pagar"),
     path("fluxo/", v.FluxoCaixa.as_view(), name="fluxo_caixa"),
+
+    # Repasses a pagar (pequenos reparos: parte da empresa terceirizada; não é despesa nem receita)
+    path("repasses/", vr.RepassesAPagar.as_view(), name="repasses_a_pagar"),
+    path("repasses/repassar/", vr.Repassar.as_view(), name="repasse_repassar"),
+    path("repasses/<int:pk>/estornar/", vr.EstornarRepasse.as_view(), name="repasse_estornar"),
 
     # Recebimentos (nunca excluídos: só estornados)
     path("recebimentos/", v.RecebimentoLista.as_view(), name="recebimento_lista"),

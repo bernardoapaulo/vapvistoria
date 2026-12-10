@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% load financeiro_extras %}
+{% block titulo %}Repasse Serviços{% endblock %}
+{% block conteudo %}
+  <div class="cabecalho-pagina">
+    <h1>Repasse Serviços</h1>
+    <div class="acoes nao-imprimir">
+      <a class="btn btn--secundario" href="{% url 'repasse_csv' %}{% if querystring %}?{{ querystring }}{% endif %}">{% include "partials/icone.html" with nome="download" %}Exportar CSV</a>
+      <a class="btn btn--secundario" href="{% url 'repasse_pdf' %}{% if querystring %}?{{ querystring }}{% endif %}">{% include "partials/icone.html" with nome="download" %}Exportar PDF</a>
+      <a class="btn" href="{% url 'repasses_a_pagar' %}">Repasses a pagar</a>
+    </div>
+  </div>
+
+  <p class="campo__ajuda">
+    Pequenos reparos concluídos. Fica com a VAP <strong>{{ config.percentual_vap|floatformat:"-2" }}%</strong> e
+    <strong>{{ config.percentual_repasse|floatformat:"-2" }}%</strong> é repassado{% if config.empresa_nome %} a <strong>{{ config.empresa_nome }}</strong>{% else %} à empresa terceirizada{% endif %}.
+    Os valores da VAP e do repasse são calculados sobre o valor cobrado; só viram receita e repasse a pagar quando o cliente paga.
+    {% if pode_configurar %}<a href="{% url 'repasse_configuracao' %}">Alterar percentual</a>{% endif %}
+  </p>
+
+  <form method="get" class="cartao filtros nao-imprimir">
+    <div class="filtros__grade">
+      <div class="campo"><label for="id_q">Busca</label>
+        <input type="search" name="q" id="id_q" value="{{ filtro.q.value|default:'' }}" placeholder="Placa, modelo ou cliente"></div>
+      <div class="campo"><label for="id_mes">Mês</label>{{ filtro.mes }}</div>
+      <div class="campo"><label for="id_pagamento">Pagamento do cliente</label>{{ filtro.pagamento }}</div>
+      <div class="campo"><label for="id_repasse">Situação do repasse</label>{{ filtro.repasse }}</div>
+      <div class="campo"><label for="id_ordem">Ordenar por</label>{{ filtro.ordem }}</div>
+    </div>
+    <div class="acoes">
+      <button type="submit" class="btn">Filtrar</button>
+      <a class="btn btn--secundario" href="{% url 'repasse_lista' %}">Limpar</a>
+    </div>
+  </form>
+
+  <div class="cartao tabela-wrap">
+    {% if object_list %}
+    <table class="responsiva tabela--compacta">
+      <thead><tr>
+        <th>Placa</th><th>Modelo/Veículo</th><th>Data</th><th>Serviço</th>
+        <th class="numero">Valor recebido</th><th class="numero">Valor VAP ({{ config.percentual_vap|floatformat:"-2" }}%)</th>
+        <th class="numero">Total a repassar ({{ config.percentual_repasse|floatformat:"-2" }}%)</th><th>Pagamento</th><th>Repasse</th>
+      </tr></thead>
+      <tbody>
+        {% for a in object_list %}
+        <tr>
+          <td data-rotulo="Placa"><span class="placa">{{ a.veiculo.placa|default:"—" }}</span></td>
+          <td data-rotulo="Modelo/Veículo">{% if a.veiculo %}{{ a.veiculo.marca }} {{ a.veiculo.modelo }}{% else %}—{% endif %}</td>
+          <td data-rotulo="Data">{{ a.data_atendimento|date:"d/m/Y" }}</td>
+          <td data-rotulo="Serviço">{{ a.tipo_servico.nome }}</td>
+          <td data-rotulo="Valor recebido" class="numero">{{ a.valor_pago|moeda }}</td>
+          <td data-rotulo="Valor VAP" class="numero"><strong>{{ a.valor_vap|moeda }}</strong></td>
+          <td data-rotulo="Total a repassar" class="numero">{{ a.a_repassar_total|moeda }}</td>
+          <td data-rotulo="Pagamento">{% if a.saldo > 0 %}<span class="etiqueta etiqueta--pagto-{{ a.situacao_pagamento }}">{% if a.situacao_pagamento == "parcial" %}Parcial: falta {{ a.saldo|moeda }}{% else %}A Receber{% endif %}</span>{% else %}<span class="etiqueta etiqueta--pagto-pago">Pago</span>{% endif %}</td>
+          <td data-rotulo="Repasse"><span class="etiqueta {% if a.situacao_repasse == 'repassado' %}etiqueta--pagto-pago{% elif a.situacao_repasse == 'parcial' %}etiqueta--pagto-parcial{% else %}etiqueta--pagto-pendente{% endif %}">{% if a.situacao_repasse == "aguardando" %}Aguardando pagamento{% elif a.situacao_repasse == "a_repassar" %}A repassar{% elif a.situacao_repasse == "parcial" %}Repassado em parte{% elif a.situacao_repasse == "repassado" %}Repassado{% else %}Sem divisão (pagamento antigo){% endif %}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <p class="vazio">Nenhum pequeno reparo encontrado{% if request.GET %} para estes filtros{% endif %}.</p>
+    {% endif %}
+  </div>
+
+  <div class="faixas" aria-label="Totais do filtro aplicado">
+    <div class="faixa"><span>Total recebido</span><strong>{{ totais.recebido|moeda }}</strong></div>
+    <div class="faixa"><span>Total VAP</span><strong>{{ totais.vap|moeda }}</strong></div>
+    <div class="faixa"><span>Total a repassar</span><strong>{{ totais.a_repassar|moeda }}</strong></div>
+  </div>
+  {% include "partials/paginacao.html" %}
+{% endblock %}

@@ -150,9 +150,9 @@ class TelasDoFinanceiroTest(BaseFinanceiroTest):
         self.assertTrue(resp.content.startswith("﻿".encode("utf-8")))
         linhas = list(csv.reader(io.StringIO(resp.content.decode("utf-8-sig")), delimiter=";"))
         achado = {l[0]: l[1:] for l in linhas if l}
-        self.assertEqual(achado["Total recebido"], ["1300,00"])
+        self.assertEqual(achado["Total da receita (VAP)"], ["1300,00"])
         self.assertEqual(achado["Total de despesas pagas"], ["1060,00"])
-        self.assertEqual(achado["Resultado (recebido - despesas pagas)"], ["240,00"])
+        self.assertEqual(achado["Resultado (receita - despesas pagas)"], ["240,00"])
         self.assertEqual(achado["Margem (%)"], ["18,5"])
         self.assertEqual(achado["Capacitação"], ["900,00"])
 

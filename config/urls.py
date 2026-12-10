@@ -16,6 +16,7 @@ urlpatterns = [
     path("financeiro/", include("financeiro.urls")),
     path("vip/", include("vip_preparacao.urls")),
     path("regravacoes/", include("regravacoes.urls")),
+    path("repasse-servicos/", include("repasse.urls")),
     path("consultas/", include(rotas("consultas"))),
     path("vistoria-cautelar/", include(rotas("vistoria_cautelar"))),
 ]

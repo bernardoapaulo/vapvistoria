@@ -8,22 +8,24 @@
 
   <section class="cartao">
     <h2>Entradas e saídas realizadas</h2>
-    <p class="campo__ajuda">Dinheiro que realmente entrou (recebimentos) e saiu (despesas pagas). O saldo acumulado começa em zero no início do período, pois o sistema não guarda saldo de conta.</p>
+    <p class="campo__ajuda">Caixa real: dinheiro que realmente entrou (recebimentos, inclusive a parte de terceiros dos pequenos reparos) e saiu (despesas pagas e repasses pagos à empresa terceirizada). Os repasses não são despesa nem receita; aparecem só como saída, na data do pagamento. O saldo acumulado começa em zero no início do período, pois o sistema não guarda saldo de conta.</p>
+    {% if fluxo.terceiros_recebido %}<p class="campo__ajuda">Neste período, {{ fluxo.terceiros_recebido|moeda }} do que entrou é de terceiros (repasse); {{ fluxo.total_repasses|moeda }} já foi repassado.</p>{% endif %}
     {% if fluxo.linhas %}
     <div class="tabela-wrap"><table class="responsiva">
-      <thead><tr><th>{% if agrupar == "mes" %}Mês{% else %}Dia{% endif %}</th><th class="numero">Entradas</th><th class="numero">Saídas</th><th class="numero">Saldo</th><th class="numero">Saldo acumulado</th></tr></thead>
+      <thead><tr><th>{% if agrupar == "mes" %}Mês{% else %}Dia{% endif %}</th><th class="numero">Entradas</th><th class="numero">Saídas</th><th class="numero">Dos quais repasses</th><th class="numero">Saldo</th><th class="numero">Saldo acumulado</th></tr></thead>
       <tbody>
         {% for l in fluxo.linhas %}
         <tr>
           <td data-rotulo="{% if agrupar == 'mes' %}Mês{% else %}Dia{% endif %}">{% if agrupar == "mes" %}{{ l.data|date:"m/Y" }}{% else %}{{ l.data|date:"d/m/Y" }}{% endif %}</td>
           <td class="numero" data-rotulo="Entradas"><span class="valor--entrada">{{ l.entradas|moeda }}</span></td>
           <td class="numero" data-rotulo="Saídas"><span class="valor--saida">{{ l.saidas|moeda }}</span></td>
+          <td class="numero" data-rotulo="Dos quais repasses">{{ l.repasses|moeda }}</td>
           <td class="numero" data-rotulo="Saldo">{{ l.saldo|moeda }}</td>
           <td class="numero" data-rotulo="Acumulado"><strong>{{ l.acumulado|moeda }}</strong></td>
         </tr>
         {% endfor %}
       </tbody>
-      <tfoot><tr class="tabela-totais"><td>Total</td><td class="numero">{{ fluxo.total_entradas|moeda }}</td><td class="numero">{{ fluxo.total_saidas|moeda }}</td><td class="numero">{{ fluxo.saldo|moeda }}</td><td></td></tr></tfoot>
+      <tfoot><tr class="tabela-totais"><td>Total</td><td class="numero">{{ fluxo.total_entradas|moeda }}</td><td class="numero">{{ fluxo.total_saidas|moeda }}</td><td class="numero">{{ fluxo.total_repasses|moeda }}</td><td class="numero">{{ fluxo.saldo|moeda }}</td><td></td></tr></tfoot>
     </table></div>
     {% else %}{% include "dashboard/componentes/sem_dados.html" %}{% endif %}
   </section>

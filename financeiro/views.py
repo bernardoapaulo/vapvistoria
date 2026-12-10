@@ -580,7 +580,8 @@ class RelatorioCsv(ModuloFinanceiro, View):
         w.writerow(["Receitas por categoria de serviço", "Valor"])
         for rotulo, valor in r["receitas"]:
             w.writerow([rotulo, numero_br(valor)])
-        w.writerow(["Total recebido", numero_br(r["recebido"])])
+        w.writerow(["Total da receita (VAP)", numero_br(r["recebido"])])
+        w.writerow(["  Parte de terceiros (repasse), fora da receita", numero_br(r["terceiros"])])
         w.writerow([])
         w.writerow(["Despesas pagas por categoria", "Valor"])
         for nome, valor in r["despesas"]:
@@ -589,7 +590,7 @@ class RelatorioCsv(ModuloFinanceiro, View):
         w.writerow(["  das quais diretas (de serviços)", numero_br(r["despesas_diretas"])])
         w.writerow(["  das quais gerais", numero_br(r["despesas_gerais_pagas"])])
         w.writerow([])
-        w.writerow(["Resultado (recebido - despesas pagas)", numero_br(r["resultado"])])
+        w.writerow(["Resultado (receita - despesas pagas)", numero_br(r["resultado"])])
         w.writerow(["Margem (%)", "" if r["margem"] is None else f"{r['margem']:.1f}".replace(".", ",")])
         w.writerow([])
         w.writerow(["Lucro por serviço (competência)", "Receita", "Despesas diretas", "Lucro", "Margem (%)"])

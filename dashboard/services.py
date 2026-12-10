@@ -33,6 +33,7 @@ from django.utils import timezone
 
 from agenda.models import Agendamento, limites_do_dia
 from atendimentos.models import Atendimento
+from financeiro import repasse
 from financeiro.models import Recebimento
 from servicos.models import TipoServico
 
@@ -46,6 +47,11 @@ Categoria = TipoServico.Categoria
 VALOR_FINAL = ExpressionWrapper(
     F("valor_cobrado") - F("desconto"), output_field=DecimalField(max_digits=12, decimal_places=2),
 )
+
+def valor_receita():
+    """Valor que conta como RECEITA da VAP: o valor final, mas só a parte da VAP nos pequenos reparos (resto = terceiros)."""
+    return repasse.expressao_receita(VALOR_FINAL)
+
 
 # Quanto falta receber de cada atendimento (valor final - recebido). `valor_pago` é calculado pelo financeiro.
 SALDO = ExpressionWrapper(
@@ -229,7 +235,7 @@ def _serie_mensal(f, n, com_valores):
         realizados(atendimentos_base(f)).filter(data_atendimento__gte=meses[0], data_atendimento__lte=fim)
         .annotate(mes=TruncMonth("data_atendimento")).values("mes", "tipo_servico__categoria").order_by()
     )
-    qs = qs.annotate(v=Sum(VALOR_FINAL)) if com_valores else qs.annotate(v=Count("pk"))
+    qs = qs.annotate(v=Sum(valor_receita())) if com_valores else qs.annotate(v=Count("pk"))
     vazio = ZERO if com_valores else 0
     por_categoria = {c: [vazio] * len(meses) for c in Categoria.values}
     posicao = {m: i for i, m in enumerate(meses)}
@@ -250,7 +256,7 @@ def ranking_servicos(f, com_valores=False, limite=10):
         .values("tipo_servico__nome").annotate(n=Count("pk")).order_by()
     )
     if com_valores:
-        qs = qs.annotate(faturamento=Sum(VALOR_FINAL))
+        qs = qs.annotate(faturamento=Sum(valor_receita()))
     qs = qs.order_by("-n", "tipo_servico__nome")[:limite]
     return [
         {"nome": l["tipo_servico__nome"], "n": l["n"], **({"faturamento": l["faturamento"]} if com_valores else {})}
@@ -316,7 +322,7 @@ def painel_operacional(f):
 # ---------- Indicadores financeiros (valores em R$): só para quem pode ver faturamento ----------
 def faturamento(f, periodo=None):
     p = periodo or f.periodo
-    r = realizados(no_periodo(atendimentos_base(f), p)).aggregate(total=Sum(VALOR_FINAL), n=Count("pk"))
+    r = realizados(no_periodo(atendimentos_base(f), p)).aggregate(total=Sum(valor_receita()), n=Count("pk"))
     total, n = r["total"] or ZERO, r["n"]
     return {"faturamento": total, "ticket_medio": (total / n).quantize(Decimal("0.01")) if n else None}
 
@@ -334,7 +340,7 @@ def faturamento_mensal(f, n=12):
 
 def faturamento_por_categoria(f):
     valores = {c: ZERO for c in Categoria.values}
-    qs = realizados(no_periodo(atendimentos_base(f), f.periodo)).values("tipo_servico__categoria").annotate(v=Sum(VALOR_FINAL)).order_by()
+    qs = realizados(no_periodo(atendimentos_base(f), f.periodo)).values("tipo_servico__categoria").annotate(v=Sum(valor_receita())).order_by()
     for linha in qs:
         valores[linha["tipo_servico__categoria"]] = linha["v"]
     return valores
@@ -343,7 +349,7 @@ def faturamento_por_categoria(f):
 def top_clientes(f, limite=10):
     qs = (
         realizados(no_periodo(atendimentos_base(f), f.periodo)).exclude(cliente=None).values("cliente_id", "cliente__nome")
-        .annotate(faturamento=Sum(VALOR_FINAL), n=Count("pk")).order_by("-faturamento", "cliente__nome")[:limite]
+        .annotate(faturamento=Sum(valor_receita()), n=Count("pk")).order_by("-faturamento", "cliente__nome")[:limite]
     )
     return [{"nome": l["cliente__nome"], "n": l["n"], "faturamento": l["faturamento"]} for l in qs]
 

@@ -15,10 +15,10 @@
 
   <h2 class="secao">Dinheiro no período (caixa)</h2>
   <div class="indicadores">
-    {% include "dashboard/componentes/indicador.html" with titulo="Total recebido" valor=p.recebido|moeda variacao=p.comparativo.recebido rotulo=periodo.rotulo_comparativo classe="indicador--entrada" %}
+    {% include "dashboard/componentes/indicador.html" with titulo="Receita (VAP)" valor=p.recebido|moeda variacao=p.comparativo.recebido rotulo=periodo.rotulo_comparativo classe="indicador--entrada" nota=p.terceiros|moeda|add:" de terceiros (repasse) ficam fora da receita" %}
     {% include "dashboard/componentes/indicador.html" with titulo="Despesas pagas" valor=p.pago|moeda variacao=p.comparativo.pago rotulo=periodo.rotulo_comparativo classe="indicador--saida" %}
-    {% include "dashboard/componentes/indicador.html" with titulo="Resultado" valor=p.resultado|moeda variacao=p.comparativo.resultado rotulo=periodo.rotulo_comparativo nota="Recebido − despesas pagas" %}
-    {% include "dashboard/componentes/indicador.html" with titulo="Margem" valor=p.margem|porcento variacao=p.comparativo.margem rotulo=periodo.rotulo_comparativo nota="Resultado ÷ recebido" %}
+    {% include "dashboard/componentes/indicador.html" with titulo="Resultado" valor=p.resultado|moeda variacao=p.comparativo.resultado rotulo=periodo.rotulo_comparativo nota="Receita − despesas pagas" %}
+    {% include "dashboard/componentes/indicador.html" with titulo="Margem" valor=p.margem|porcento variacao=p.comparativo.margem rotulo=periodo.rotulo_comparativo nota="Resultado ÷ receita" %}
   </div>
 
   <h2 class="secao">Contas e previsão</h2>
@@ -31,6 +31,10 @@
       <span class="indicador__titulo">A pagar</span><strong>{{ p.a_pagar|moeda }}</strong>
       <div class="indicador__nota">{% if p.a_pagar_vencido %}{{ p.a_pagar_vencido|moeda }} vencido{% else %}Nada vencido{% endif %}</div>
     </a>
+    {% if perms.financeiro.registrar_repasse %}<a class="indicador" href="{% url 'repasses_a_pagar' %}">
+      <span class="indicador__titulo">A repassar (terceiros)</span><strong>{{ p.a_repassar|moeda }}</strong>
+      <div class="indicador__nota">Não é receita nem despesa da VAP</div>
+    </a>{% endif %}
     <a class="indicador" href="{% url 'fluxo_caixa' %}">
       <span class="indicador__titulo">Saldo previsto (30 dias)</span><strong>{{ p.saldo_previsto|moeda }}</strong>
       <div class="indicador__nota">A receber − a pagar até daqui a 30 dias</div>
