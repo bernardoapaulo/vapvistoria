@@ -13,10 +13,15 @@
       <td data-rotulo="Previsão">{{ d.previsao|date:"d/m/Y"|default:"—" }}</td>
       <td data-rotulo="Situação">{% if d.atrasado %}<span class="etiqueta etiqueta--fin-atrasado">Atrasado</span>{% else %}<span class="etiqueta etiqueta--fin-a_vencer">Em dia</span>{% endif %}</td>
       <td><div class="acoes acoes--linha">
-        {% if pode_receber %}<a class="btn btn--pequeno" href="{% url 'contas_receber' %}?cliente={{ d.cliente_id }}">Registrar recebimento</a>{% endif %}
+        {% if pode_receber %}<button type="button" class="btn btn--pequeno" data-ciclo="pagar" data-url="{% url 'devedor_receber_tudo' d.cliente_id %}" data-quem="Todos os serviços de {{ d.cliente__nome }}" data-saldo="{{ d.total|stringformat:'.2f' }}">Receber tudo deste cliente</button>{% endif %}
         {% if perms.cadastros.view_cliente %}<a class="btn btn--secundario btn--pequeno" href="{% url 'cliente_detalhe' d.cliente_id %}">Ver cliente</a>{% endif %}
       </div></td>
     </tr>
+    {% if d.servicos %}<tr class="devedor-servicos"><td colspan="7"><details class="servicos-resumo"><summary>{{ d.servicos|length }} serviço{{ d.servicos|length|pluralize }} concluído{{ d.servicos|length|pluralize }}, não pago{{ d.servicos|length|pluralize }}</summary>
+          <ul class="servicos-devidos">{% for a in d.servicos %}
+            <li><span><strong>{{ a.tipo_servico.nome }}</strong>{% if a.veiculo %} · <span class="placa">{{ a.veiculo.placa }}</span>{% endif %} · concluído em {{ a.concluido_em|date:"d/m/Y" }} · <strong>{{ a.saldo|moeda }}</strong>{% if a.parte_vap is not None %} <span class="campo__ajuda">(VAP {{ a.parte_vap|moeda }} · resto é de terceiros)</span>{% endif %}{% if a.atrasado %} <span class="etiqueta etiqueta--fin-atrasado">Atrasado</span>{% endif %}</span>
+              {% if pode_receber %}<button type="button" class="btn btn--pequeno" data-ciclo="pagar" data-url="{% url 'devedor_pagar' a.pk %}" data-quem="{{ d.cliente__nome }} · {{ a.tipo_servico.nome }}{% if a.veiculo %} · {{ a.veiculo.placa }}{% endif %}" data-saldo="{{ a.saldo|stringformat:'.2f' }}">Marcar como pago</button>{% endif %}</li>
+          {% endfor %}</ul></details></td></tr>{% endif %}
     {% endfor %}
   </tbody>
 </table>

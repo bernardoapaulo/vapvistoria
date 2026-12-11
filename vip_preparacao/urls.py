@@ -12,4 +12,6 @@ urlpatterns = [
     path("<int:pk>/excluir/", v.VipExcluir.as_view(), name="vip_excluir"),
     path("<int:pk>/concluir/", v.VipConcluir.as_view(), name="vip_concluir"),
     path("<int:pk>/reabrir/", v.VipReabrir.as_view(), name="vip_reabrir"),
+    path("<int:pk>/pagar/", v.VipPagar.as_view(), name="vip_pagar"),
+    path("<int:pk>/desfazer-pagamento/", v.VipDesfazerPagamento.as_view(), name="vip_desfazer_pagamento"),
 ]

@@ -44,7 +44,7 @@ class Atendimento(models.Model):
         CANCELADO = "cancelado", "Cancelado"
 
     class SituacaoPagamento(models.TextChoices):
-        PENDENTE = "pendente", "Pendente"
+        PENDENTE = "pendente", "A Receber"
         PARCIAL = "parcial", "Parcial"
         PAGO = "pago", "Pago"
 
@@ -107,6 +107,9 @@ class Atendimento(models.Model):
     )
 
     status = models.CharField("status", max_length=15, choices=Status.choices, default=Status.SOLICITADO)
+    data_conclusao = models.DateField(
+        "data da conclusão", null=True, blank=True,
+        help_text="Quando o serviço foi concluído. Vazio nos atendimentos antigos (vale a data do atendimento).")
     observacoes = models.TextField("observações", blank=True)
 
     registrado_por = models.ForeignKey(
@@ -160,6 +163,22 @@ class Atendimento(models.Model):
     def dias_de_atraso(self):
         """Dias desde a data do atendimento (o "vencimento" do que falta receber)."""
         return max((timezone.localdate() - self.data_atendimento).days, 0)
+
+    @property
+    def concluido_em(self):
+        """Data em que o serviço foi concluído (para os antigos, sem a data gravada, a do atendimento)."""
+        if self.status != self.Status.CONCLUIDO:
+            return None
+        return self.data_conclusao or self.data_atendimento
+
+    @property
+    def status_concluido(self):
+        return self.status == self.Status.CONCLUIDO
+
+    @property
+    def pago(self):
+        """Pagamento em dia: nada mais a receber (a situação é calculada pelos recebimentos)."""
+        return self.valor_final > 0 and self.valor_em_aberto <= 0
 
     @property
     def aberto(self):

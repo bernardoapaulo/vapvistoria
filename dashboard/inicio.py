@@ -3,9 +3,12 @@ As quatro caixas da página inicial do Administrador. TODA a regra fica aqui (vi
 agregações no banco, reaproveitando o saldo (`SALDO`) do dashboard e a base de "a receber" do Financeiro.
 
 DEFINIÇÕES (juntando Atendimentos, Vip/Preparação, Regravações, Consultas e Vistoria Cautelar, que viram Atendimento):
-- A receber: atendimento NÃO cancelado com saldo maior que zero (valor cobrado - desconto - recebido).
-- Devedor: cliente com saldo em aberto de serviço JÁ REALIZADO (atendimento Concluído). Serviço ainda em andamento
-  entra em "A receber", mas não faz o cliente ser devedor.
+- A receber (= conta a receber do Financeiro): serviço CONCLUÍDO com saldo maior que zero (valor cobrado - desconto -
+  recebido). Concluir não recebe; pagar é à parte (atendimentos/ciclo.py).
+- Devedor: cliente com serviço concluído e não pago. É a MESMA base de "A receber" (financeiro.services.a_receber_base)
+  vista por cliente, então os totais fecham e nada é contado duas vezes (a diferença é só o serviço sem cliente, como o
+  de capacitação, que está em "A receber" mas não tem a quem cobrar).
+- A realizar: serviço ainda não concluído. Se já foi pago adiantado, esse valor aparece à parte ("já pago").
 - Atrasado: se o serviço tem PREVISÃO de pagamento, está atrasado quando ela já passou; sem previsão, quando o serviço
   é de um MÊS ANTERIOR ao atual. Serviço do mês corrente sem previsão vencida é "a receber" normal (muita gente paga
   só no fim do mês). O cliente é "Atrasado" se algum serviço dele está atrasado.
@@ -47,15 +50,7 @@ def _atrasado(hoje):
 
 def base_devedores(cliente=None, de=None, ate=None):
     """Serviços já realizados (Concluídos) com saldo em aberto, de clientes."""
-    qs = (Atendimento.objects.filter(status=Atendimento.Status.CONCLUIDO, cliente__isnull=False)
-          .annotate(saldo=SALDO).filter(saldo__gt=0))
-    if cliente:
-        qs = qs.filter(cliente=cliente)
-    if de:
-        qs = qs.filter(data_atendimento__gte=de)
-    if ate:
-        qs = qs.filter(data_atendimento__lte=ate)
-    return qs
+    return financeiro.a_receber_base(cliente.pk if cliente else None, de, ate).filter(cliente__isnull=False)
 
 
 def devedores(hoje=None, *, termo="", cliente=None, de=None, ate=None, so_atrasados=False, ordem=ORDEM_PADRAO):
@@ -76,16 +71,30 @@ def devedores(hoje=None, *, termo="", cliente=None, de=None, ate=None, so_atrasa
     return linhas.order_by(*ORDENS.get(ordem, ORDENS[ORDEM_PADRAO]))
 
 
-def preparar(linhas, hoje=None):
-    """Acrescenta a cada linha o que a tela mostra: dias do serviço mais antigo e o indicador de atraso."""
+def servicos_em_aberto(cliente_ids, hoje=None):
+    """Os serviços concluídos e não pagos de cada cliente: {cliente_id: [atendimento com saldo, atrasado]}."""
     hoje = hoje or timezone.localdate()
-    saida = []
+    inicio_mes = hoje.replace(day=1)
+    por_cliente = {}
+    qs = (base_devedores().filter(cliente_id__in=list(cliente_ids))
+          .select_related("tipo_servico", "veiculo").order_by("data_conclusao", "data_atendimento", "id"))
+    for a in qs:
+        a.parte_vap = repasse.dividir(a.saldo)[0] if repasse.tem_repasse(a) else None     # pequenos reparos: só isto é da VAP
+        a.atrasado = (a.previsao_pagamento < hoje) if a.previsao_pagamento else a.data_atendimento < inicio_mes
+        por_cliente.setdefault(a.cliente_id, []).append(a)
+    return por_cliente
+
+
+def preparar(linhas, hoje=None):
+    """Acrescenta a cada linha o que a tela mostra: dias do serviço mais antigo, atraso e os serviços em aberto."""
+    hoje = hoje or timezone.localdate()
+    linhas = [dict(d) for d in linhas]
+    servicos = servicos_em_aberto([d["cliente_id"] for d in linhas], hoje)
     for d in linhas:
-        d = dict(d)
         d["dias_mais_antigo"] = (hoje - d["mais_antigo"]).days
         d["atrasado"] = d["qtd_atrasados"] > 0
-        saida.append(d)
-    return saida
+        d["servicos"] = servicos.get(d["cliente_id"], [])
+    return linhas
 
 
 def total_devido(linhas):
@@ -105,9 +114,14 @@ def resumo_devedores(limite=8, hoje=None):
 
 
 def a_receber(hoje=None):
-    """Valor total em aberto e quantidade de serviços (qualquer serviço não cancelado com saldo)."""
-    r = financeiro.a_receber_base().aggregate(total=Sum("saldo"), quantidade=Count("pk"))
-    return {"total": r["total"] or ZERO, "quantidade": r["quantidade"]}
+    """
+    Total dos serviços CONCLUÍDOS e não pagos (a mesma base dos devedores) e quanto disso está atrasado. Em andamento
+    não entra aqui: é "a realizar".
+    """
+    hoje = hoje or timezone.localdate()
+    r = financeiro.a_receber_base().aggregate(
+        total=Sum("saldo"), quantidade=Count("pk"), atrasado=Sum("saldo", filter=_atrasado(hoje)))
+    return {"total": r["total"] or ZERO, "quantidade": r["quantidade"], "atrasado": r["atrasado"] or ZERO}
 
 
 def agendados(dias=7):
@@ -117,15 +131,21 @@ def agendados(dias=7):
     return {"hoje": hoje, "proximos": proximos, "dias": dias, "total": len(hoje) + len(proximos)}
 
 
-def a_realizar():
+def a_realizar(com_valores=False):
     """Serviços solicitados ou em andamento ainda não concluídos, somando os módulos sem contar duas vezes."""
     atendimentos = (Atendimento.objects.em_aberto().filter(item_vip__isnull=True, registro_regravacao__isnull=True)
                     .count())
     vip = RegistroVip.objects.filter(status=RegistroVip.Status.EM_ANDAMENTO).count()
-    regravacoes = (RegistroRegravacao.objects.filter(cancelada=False)
-                   .filter(Q(data_concluida__isnull=True) | Q(tecnico__isnull=True)).count())
+    abertas = (RegistroRegravacao.objects.filter(cancelada=False)
+               .filter(Q(data_concluida__isnull=True) | Q(tecnico__isnull=True)))
+    regravacoes = abertas.count()
+    # Dinheiro já recebido por serviços ainda não concluídos (pagamento antecipado): informado à parte, nunca somado a "A Receber"
+    pre_pago = None
+    if com_valores:           # valores em dinheiro só para quem vê o Financeiro
+        pre_pago = (Atendimento.objects.em_aberto().aggregate(t=Sum("valor_pago"))["t"] or ZERO) + (
+            abertas.filter(recebimento_situacao="recebido", atendimento__isnull=True).aggregate(t=Sum("valor"))["t"] or ZERO)
     return {"total": atendimentos + vip + regravacoes, "atendimentos": atendimentos, "vip": vip,
-            "regravacoes": regravacoes}
+            "regravacoes": regravacoes, "pre_pago": pre_pago}
 
 
 def caixas_da_pagina_inicial(usuario, hoje=None):
@@ -143,5 +163,5 @@ def caixas_da_pagina_inicial(usuario, hoje=None):
     if usuario.has_perm("agenda.view_agendamento"):
         caixas["agendados"] = agendados()
     if usuario.has_perm("atendimentos.view_atendimento"):
-        caixas["a_realizar"] = a_realizar()
+        caixas["a_realizar"] = a_realizar(com_valores=usuario.has_perm("financeiro.ver_financeiro"))
     return caixas

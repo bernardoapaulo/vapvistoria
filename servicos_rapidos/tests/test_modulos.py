@@ -225,3 +225,36 @@ class ServicosFinalizadosNoFinanceiroTest(BaseModuloTest):
             self.registrar(pagamento="a_receber", placa="AAA1B23" if slug == "consultas" else "BBB2C34")
         self.assertEqual(self.a_receber_ids(), set(Atendimento.objects.values_list("pk", flat=True)))
         self.assertContains(self.client.get(reverse("contas_receber")), "Consulta completa")
+
+
+class CicloNosModulosTest(BaseModuloTest):
+    """Consultas e Vistoria Cautelar usam o mesmo ciclo (concluir, pagar, desfazer) e só mexem nos próprios registros."""
+    def test_pagar_desfazer_e_reabrir_no_modulo(self):
+        a = self.criar(tipo_servico=self.servico, status="concluido", valor_cobrado=self.preco)
+        self.client.post(self.url("pagar", a.pk), {"forma": "pix"})
+        self.client.post(self.url("pagar", a.pk), {"forma": "pix"})
+        self.assertEqual(Recebimento.objects.filter(atendimento=a, estornado_em__isnull=True).count(), 1)
+        self.client.post(self.url("desfazer_pagamento", a.pk), {"motivo": "engano"})
+        a.refresh_from_db()
+        self.assertEqual(a.situacao_pagamento, "pendente")
+        self.client.post(self.url("reabrir_servico", a.pk))
+        a.refresh_from_db()
+        self.assertEqual(a.status, "em_andamento")
+        self.client.post(self.url("concluir", a.pk))
+        a.refresh_from_db()
+        self.assertEqual(a.status, "concluido")
+
+    def test_nao_age_em_servico_de_outro_modulo(self):
+        outro = self.criar(tipo_servico=self.limpeza, status="concluido")
+        self.assertEqual(self.client.post(self.url("pagar", outro.pk), {"forma": "pix"}).status_code, 404)
+
+    def test_filtros_de_situacao_e_pagamento(self):
+        a = self.criar(tipo_servico=self.servico, status="concluido", valor_cobrado=self.preco)
+        b = self.criar(tipo_servico=self.servico, status="em_andamento", valor_cobrado=self.preco, veiculo=self.veiculo_outro, cliente=self.outro_cliente)
+        self.client.post(self.url("pagar", a.pk), {"forma": "pix"})
+        lista = self.client.get(self.url("lista") + "?situacao=andamento").content.decode()
+        self.assertIn(b.veiculo.placa, lista)
+        self.assertNotIn(a.veiculo.placa, lista)
+        lista = self.client.get(self.url("lista") + "?pagamento=pago").content.decode()
+        self.assertIn(a.veiculo.placa, lista)
+        self.assertNotIn(b.veiculo.placa, lista)

@@ -258,7 +258,7 @@ class ConcluirVipForm(forms.Form):
 
     def clean(self):
         dados = super().clean()
-        dados["pagamento"] = dados.get("pagamento") or "recebido"
+        dados["pagamento"] = dados.get("pagamento") or "a_receber"      # concluir não recebe: pagar é à parte
         if dados["pagamento"] == "recebido" and not dados.get("forma") and "forma" not in self.errors:
             self.add_error("forma", "Informe a forma de pagamento.")
         return dados

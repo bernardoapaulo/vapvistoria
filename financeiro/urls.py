@@ -7,6 +7,8 @@ urlpatterns = [
     path("", v.FinanceiroDashboard.as_view(), name="financeiro"),
     path("receber/", v.ContasReceber.as_view(), name="contas_receber"),
     path("devedores/", v.Devedores.as_view(), name="devedores"),
+    path("devedores/pagar/<int:pk>/", v.DevedorPagar.as_view(), name="devedor_pagar"),
+    path("devedores/cliente/<int:pk>/receber-tudo/", v.DevedorReceberTudo.as_view(), name="devedor_receber_tudo"),
     path("pagar/", v.ContasPagar.as_view(), name="contas_pagar"),
     path("fluxo/", v.FluxoCaixa.as_view(), name="fluxo_caixa"),
 

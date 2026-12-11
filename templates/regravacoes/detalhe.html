@@ -9,8 +9,10 @@
       {% if pode_concluir %}
         <button type="button" class="btn" data-concluir-reg data-url="{% url 'regravacao_concluir' object.pk %}" data-voltar="{{ object.get_absolute_url }}" data-placa="{{ object.placa }}"
                 data-concluida="{{ object.data_concluida|date:'Y-m-d' }}" data-tecnico="{{ object.tecnico_id|default_if_none:'' }}" data-situacao="{{ object.recebimento_situacao }}"
-                data-forma="{{ object.forma_pagamento }}" data-recebimento="{{ object.data_recebimento|date:'Y-m-d' }}">Concluir / receber</button>
+                data-forma="{{ object.forma_pagamento }}" data-recebimento="{{ object.data_recebimento|date:'Y-m-d' }}">Marcar como concluído</button>
       {% endif %}
+      {% if not object.cancelada %}{% url 'regravacao_pagar' object.pk as u_pagar %}{% url 'regravacao_desfazer_pagamento' object.pk as u_desfazer %}
+        {% include "partials/ciclo_acoes.html" with concluido=True pago=object.quitada_ou_recebida saldo=object.valor quem=object.placa url_pagar=u_pagar url_desfazer=u_desfazer pode_pagar=perms.financeiro.add_recebimento pode_desfazer=perms.financeiro.estornar_recebimento %}{% endif %}
       {% if pode_reabrir %}
         <form method="post" action="{% url 'regravacao_reabrir' object.pk %}" data-confirmar="Reabrir esta regravação? O recebimento lançado no Financeiro será estornado (fica registrado no histórico) e o atendimento voltará para Em andamento.">
           {% csrf_token %}<button type="submit" class="btn btn--secundario">{% include "partials/icone.html" with nome="rotate-ccw" %}Reabrir</button></form>
@@ -40,7 +42,7 @@
       <div><dt>Data agendada</dt><dd>{{ object.data_agendada|date:"d/m/Y"|default:"—" }}</dd></div>
       <div><dt>Data do serviço concluído</dt><dd>{{ object.data_concluida|date:"d/m/Y"|default:"—" }}</dd></div>
       <div><dt>Valor</dt><dd><strong>{% if object.valor is not None %}{{ object.valor|moeda }}{% else %}—{% endif %}</strong></dd></div>
-      <div><dt>Recebimento</dt><dd>{{ object.get_recebimento_situacao_display }}{% if object.recebimento_situacao == "recebido" %} · {{ object.get_forma_pagamento_display }} · {{ object.data_recebimento|date:"d/m/Y" }}{% endif %}</dd></div>
+      <div><dt>Pagamento</dt><dd>{{ object.get_recebimento_situacao_display }}{% if object.recebimento_situacao == "recebido" %} · {{ object.get_forma_pagamento_display }} · {{ object.data_recebimento|date:"d/m/Y" }}{% endif %}</dd></div>
       {% if object.lancado %}
         <div><dt>Financeiro</dt><dd>Lançado em {{ object.lancado_em|date:"d/m/Y H:i" }}{% if perms.atendimentos.view_atendimento %} · <a href="{{ object.atendimento.get_absolute_url }}">Atendimento #{{ object.atendimento_id }}</a>{% endif %}</dd></div>
       {% endif %}
@@ -128,8 +130,10 @@
   </div>
 
   {% if pode_concluir %}{% include "regravacoes/dialogo_concluir.html" %}{% endif %}
+  {% include "partials/ciclo_dialogos.html" with formas=formas hoje=hoje %}
 {% endblock %}
 {% block scripts %}
   <script src="{% static 'js/vip_comum.js' %}"></script>
   <script src="{% static 'js/regravacoes_comum.js' %}"></script>
+  <script src="{% static 'js/ciclo.js' %}"></script>
 {% endblock %}

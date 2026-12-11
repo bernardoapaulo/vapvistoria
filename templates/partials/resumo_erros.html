@@ -1,0 +1,10 @@
+{# Resumo dos erros do formulário, no topo (além do erro junto de cada campo). Uso: include com form=form #}
+{% if form.errors %}
+  <div class="erro-geral" role="alert">
+    <strong>Não foi possível salvar. Corrija o que está indicado:</strong>
+    <ul>
+      {% for campo in form %}{% for erro in campo.errors %}<li><a href="#{{ campo.id_for_label }}">{{ campo.label }}</a>: {{ erro }}</li>{% endfor %}{% endfor %}
+      {% for erro in form.non_field_errors %}<li>{{ erro }}</li>{% endfor %}
+    </ul>
+  </div>
+{% endif %}

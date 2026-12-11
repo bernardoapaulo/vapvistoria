@@ -85,3 +85,68 @@ def totais(qs):
 
 def rotulo_situacao_repasse(chave):
     return dict(SITUACOES_REPASSE)[chave]
+
+
+# ---------- Agrupamento por PLACA (tela e PDF) ----------
+LIMITE_PLACAS_PDF = 150          # um PDF com mais placas que isto é recusado (evita pedido gigante)
+
+
+class GrupoPlaca:
+    """Os serviços de pequenos reparos de uma mesma placa, com os totais. Os números são os da lista (valor cobrado x %)."""
+
+    def __init__(self, veiculo_id, placa, veiculo_texto):
+        self.veiculo_id, self.placa, self.veiculo_texto = veiculo_id, placa, veiculo_texto
+        self.servicos = []
+        self.recebido = self.vap = self.a_repassar = ZERO
+        self.ultima_data = None
+
+    def somar(self, a):
+        self.servicos.append(a)
+        self.recebido += a.valor_pago
+        self.vap += a.valor_vap
+        self.a_repassar += a.a_repassar_total
+        if self.ultima_data is None or a.data_atendimento > self.ultima_data:
+            self.ultima_data = a.data_atendimento
+
+    @property
+    def quantidade(self):
+        return len(self.servicos)
+
+    @property
+    def situacao_repasse(self):
+        """Resumo do repasse da placa: o "pior" estado entre os serviços (a repassar > em parte > aguardando > repassado)."""
+        chaves = {a.situacao_repasse for a in self.servicos}
+        for chave in (A_REPASSAR, PARCIAL, SEM_DIVISAO, AGUARDANDO):
+            if chave in chaves:
+                return chave
+        return REPASSADO
+
+    @property
+    def situacao_repasse_texto(self):
+        return rotulo_situacao_repasse(self.situacao_repasse)
+
+
+def agrupar_por_placa(qs, ordem="recente"):
+    """
+    Lista de `GrupoPlaca` do queryset filtrado (todas as páginas). Ordem: "recente" = placa com o serviço mais recente
+    primeiro (padrão); "placa" = alfabética. Serviço sem veículo cai num grupo "Sem placa".
+    """
+    grupos = {}
+    for a in qs.order_by("data_atendimento", "id"):
+        chave = a.veiculo_id or 0
+        if chave not in grupos:
+            v = a.veiculo
+            grupos[chave] = GrupoPlaca(chave, v.placa if v else "Sem placa", f"{v.marca} {v.modelo}".strip() if v else "")
+        grupos[chave].somar(a)
+    lista = list(grupos.values())
+    if ordem == "placa":
+        lista.sort(key=lambda g: g.placa)
+    else:
+        lista.sort(key=lambda g: (g.ultima_data, g.placa), reverse=True)
+    return lista
+
+
+def totais_dos_grupos(grupos):
+    return {"recebido": sum((g.recebido for g in grupos), ZERO), "vap": sum((g.vap for g in grupos), ZERO),
+            "a_repassar": sum((g.a_repassar for g in grupos), ZERO), "servicos": sum(g.quantidade for g in grupos),
+            "placas": len(grupos)}

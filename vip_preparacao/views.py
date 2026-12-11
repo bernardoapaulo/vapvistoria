@@ -14,6 +14,7 @@ from django.utils import timezone
 from django.views import View
 from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
+from atendimentos import views_ciclo as ciclo_views
 from cadastros.models import Cliente, Veiculo
 from contas.acesso import pode_acessar
 from cadastros.validators import normalizar_placa
@@ -70,7 +71,7 @@ class VipLista(VipPermissao, ListView):
 
     def get_queryset(self):
         g = self.request.GET
-        qs = RegistroVip.objects.select_related("cliente").prefetch_related("itens__servico")
+        qs = RegistroVip.objects.select_related("cliente").prefetch_related("itens__servico", "itens__atendimento")
         self.termo = g.get("q", "").strip()
         if self.termo:
             busca = Q()
@@ -86,6 +87,13 @@ class VipLista(VipPermissao, ListView):
         self.status = g.get("status", Status.EM_ANDAMENTO)
         if self.status in Status.values:
             qs = qs.filter(status=self.status)
+        sem_pagar = Exists(ItemServicoVip.objects.filter(registro=OuterRef("pk")).exclude(
+            atendimento__situacao_pagamento="pago"))
+        pagamento = g.get("pagamento", "")
+        if pagamento == "pago":
+            qs = qs.filter(status=Status.CONCLUIDO).filter(~sem_pagar)
+        elif pagamento == "a_receber":
+            qs = qs.exclude(Q(status=Status.CONCLUIDO) & ~sem_pagar)
         self.etapa = g.get("etapa", "")
         if self.etapa in Etapa.values:
             qs = qs.filter(filtro_da_etapa(self.etapa, timezone.localdate()))
@@ -354,8 +362,8 @@ class VipConcluir(PermissionRequiredMixin, View):
             messages.error(request, _mensagem_de_erro(e))
         else:
             # quem não enxerga o Financeiro não recebe aviso que aponte para ele
-            if c["pagamento"] == "a_receber":
-                messages.success(request, "Registro concluído como conta a receber: o cliente aparece entre os devedores até pagar.")
+            if c["pagamento"] == "a_receber" and pode_acessar(request.user, "financeiro"):
+                messages.success(request, "Registro concluído. O pagamento é separado: use “Marcar como pago” quando o cliente pagar (até lá ele aparece em Devedores).")
             elif pode_acessar(request.user, "financeiro"):
                 messages.success(request, "Registro concluído e recebimentos lançados no Financeiro.")
             else:
@@ -411,3 +419,31 @@ class VipVeiculoPorPlaca(PermissionRequiredMixin, View):
             "encontrado": True, "marca": v.marca, "modelo": v.modelo, "ano": v.ano, "chassi": v.chassi,
             "cor": chave or Cor.OUTRA, "cor_outra": "" if chave else v.cor,
         })
+
+
+# ---------- Pagar / desfazer pagamento (código único em atendimentos/views_ciclo.py) ----------
+class _DoVip:
+    def atendimentos_do_registro(self, request, pk):
+        r = get_object_or_404(RegistroVip, pk=pk)
+        atendimentos = list(r.atendimentos)
+        if not atendimentos:
+            raise ValidationError("Conclua o registro antes de marcar como pago: os serviços ainda não foram lançados.")
+        return atendimentos
+
+    def post(self, request, pk):
+        try:
+            return super().post(request, pk)
+        except ValidationError as e:
+            messages.error(request, _mensagem_de_erro(e))
+            return redirect(self.url_padrao(pk))
+
+    def url_padrao(self, pk):
+        return reverse("vip_detalhe", args=[pk])
+
+
+class VipPagar(_DoVip, ciclo_views.Pagar):
+    pass
+
+
+class VipDesfazerPagamento(_DoVip, ciclo_views.DesfazerPagamento):
+    pass

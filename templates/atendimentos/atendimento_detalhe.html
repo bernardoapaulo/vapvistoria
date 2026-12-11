@@ -11,6 +11,16 @@
     </div>
   </div>
 
+  {% if object.status != "cancelado" %}
+  <div class="cartao">
+    <h2>Situação e pagamento</h2>
+    <p>{% include "partials/etiquetas_atendimento.html" with a=object %} {% include "partials/etiqueta_pagamento.html" with a=object %}
+      {% if object.concluido_em %}<span class="campo__ajuda"> Concluído em {{ object.concluido_em|date:"d/m/Y" }}.</span>{% endif %}</p>
+    {% url 'atendimento_concluir' object.pk as u_concluir %}{% url 'atendimento_pagar' object.pk as u_pagar %}{% url 'atendimento_desfazer_pagamento' object.pk as u_desfazer %}{% url 'atendimento_reabrir_servico' object.pk as u_reabrir %}
+    {% include "partials/ciclo_acoes.html" with a=object concluido=object.status_concluido pago=object.pago quem=object.pessoa_nome saldo=object.valor_em_aberto url_concluir=u_concluir url_pagar=u_pagar url_desfazer=u_desfazer url_reabrir=u_reabrir pode_concluir=perms.atendimentos.change_atendimento pode_pagar=perms.financeiro.add_recebimento pode_desfazer=perms.financeiro.estornar_recebimento pode_reabrir=perms.atendimentos.reabrir %}
+  </div>
+  {% endif %}
+
   {% if acoes or pode_receber %}
   <div class="cartao">
     <h2>Ações rápidas</h2>
@@ -109,4 +119,8 @@
       {% endfor %}
     </ol>
   </div>
+  {% include "partials/ciclo_dialogos.html" with usa_concluir=True %}
+{% endblock %}
+{% block scripts %}
+  {% include "partials/ciclo_scripts.html" %}
 {% endblock %}

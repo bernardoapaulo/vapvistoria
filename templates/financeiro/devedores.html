@@ -8,7 +8,7 @@
   </div>
   {% include "partials/abas_financeiro.html" with aba="devedores" %}
 
-  <p class="campo__ajuda">Clientes com saldo em aberto de serviço <strong>já realizado</strong>. "Atrasado": a previsão de pagamento já passou ou, sem previsão, o serviço é de um mês anterior. Serviço do mês corrente é "a receber" normal.</p>
+  <p class="campo__ajuda">Clientes com serviço <strong>concluído e ainda não pago</strong> (a mesma base de "Contas a receber", vista por cliente). "Atrasado": a previsão de pagamento já passou ou, sem previsão, o serviço é de um mês anterior. Serviço do mês corrente é "a receber" normal.</p>
   <div class="faixas">
     <div class="faixa"><span>Total devido ({{ paginator.count }} cliente{{ paginator.count|pluralize }})</span><strong>{{ total_geral|moeda }}</strong></div>
   </div>
@@ -32,4 +32,8 @@
     {% include "financeiro/devedores_tabela.html" with linhas=devedores %}
   </div>
   {% include "partials/paginacao.html" %}
+  {% if pode_receber %}{% include "partials/ciclo_dialogos.html" with formas=formas hoje=hoje %}{% endif %}
+{% endblock %}
+{% block scripts %}
+  {% include "partials/ciclo_scripts.html" %}
 {% endblock %}

@@ -17,7 +17,7 @@ from cadastros.models import Cliente, Veiculo
 from contas.permissoes import ADMINISTRADOR, FUNCIONARIO, criar_grupos
 from financeiro.dados_ficticios import gerar_categorias_novas, gerar_despesas
 from regravacoes.dados_ficticios import gerar_regravacoes, marcar_pendentes
-from repasse.dados_ficticios import gerar_repasses
+from repasse.dados_ficticios import gerar_ciclo, gerar_repasses
 from servicos_rapidos.dados_ficticios import gerar_consultas_e_vistorias, preencher_marca_modelo
 from servicos.models import TipoServico
 from vip_preparacao.dados_ficticios import gerar_registros_vip
@@ -232,6 +232,10 @@ class Command(BaseCommand):
             self.stdout.write(f"{regravacoes} regravações fictícias geradas (com parceiros, técnicos, anexos e documentos de exemplo).")
         else:
             self.stdout.write("Regravações já existem; nada foi alterado (use --refazer-regravacoes para recriar).")
+
+        ciclo = gerar_ciclo(usuarios)
+        if ciclo:
+            self.stdout.write(f"{ciclo} registros do ciclo do serviço gerados (concluído pago, concluído a receber em vários meses, pago antes de concluir, reparos de várias placas).")
 
         compromissos = gerar_compromissos(usuarios)
         if compromissos:

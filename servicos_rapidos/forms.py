@@ -116,6 +116,7 @@ class FiltroForm(forms.Form):
     ate = forms.DateField(required=False)
     cliente = forms.ModelChoiceField(queryset=Cliente.objects.all(), required=False)
     pagamento = forms.ChoiceField(choices=[(PAGO, "Pago"), (A_RECEBER, "A Receber")], required=False)
+    situacao = forms.ChoiceField(choices=[("concluido", "Concluído"), ("andamento", "Em andamento")], required=False)
 
 
 class ReceberTudoForm(forms.Form):

@@ -45,7 +45,7 @@ class HistoricoTest(BaseAtendimentoTest):
         self.assertEqual(a.situacao_pagamento, "pago")
         self.assertEqual(a.valor_pago, a.valor_final)
         ((tipo, antes, novo, quem),) = self._historico(a)
-        self.assertEqual((tipo, antes, quem), (Tipo.PAGAMENTO, "Pendente", "func"))
+        self.assertEqual((tipo, antes, quem), (Tipo.PAGAMENTO, "A Receber", "func"))
         self.assertTrue(novo.startswith("Pago · recebimento de R$ 250,00 via Pix"))
 
     def test_recebimento_exige_forma(self):

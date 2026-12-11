@@ -103,3 +103,32 @@ a.faixa:hover { border-color: var(--marca-menta); }
 /* Tabela larga (Repasse Serviços: 9 colunas): células e títulos mais compactos para caber sem rolagem em telas de 1440px */
 table.tabela--compacta th, table.tabela--compacta td { padding: 0.7rem 0.5rem; }
 table.tabela--compacta th { white-space: normal; letter-spacing: 0.04em; }
+
+/* Ciclo do serviço (etiquetas e botões iguais nos 5 módulos) */
+.etiquetas-ciclo { display: inline-flex; flex-wrap: wrap; gap: var(--esp-xs); }
+.etiqueta--concluido { background: var(--cor-pagto-pago-fundo); color: var(--cor-pagto-pago); }
+.etiqueta--andamento { background: var(--cor-pagto-parcial-fundo); color: var(--cor-pagto-parcial); }
+.acoes--ciclo { flex-wrap: wrap; gap: var(--esp-xs); }
+.mais-acoes > summary { list-style: none; cursor: pointer; }
+.mais-acoes > summary::-webkit-details-marker { display: none; }
+.mais-acoes[open] > .acoes--ciclo { margin-top: var(--esp-xs); }
+
+/* Repasse Serviços: uma linha por placa, recolhida por padrão (cartões no celular) */
+.grupos-placa { display: grid; gap: var(--esp-sm); margin-bottom: var(--esp-md); }
+.grupo-placa { display: flex; align-items: flex-start; gap: var(--esp-sm); background: var(--vidro-denso); border: 1px solid var(--vidro-borda-fina); border-radius: var(--raio-sm); padding: var(--esp-sm); }
+.grupo-placa__sel { display: grid; place-items: center; min-width: var(--toque); min-height: var(--toque); }
+.grupo-placa__corpo { flex: 1; min-width: 0; }
+.grupo-placa__resumo { display: grid; grid-template-columns: minmax(10rem, 2fr) repeat(4, minmax(6rem, 1fr)) auto; gap: var(--esp-sm); align-items: center; cursor: pointer; min-height: var(--toque); }
+.grupo-placa__valor { text-align: right; }
+.grupo-placa__corpo[open] > .grupo-placa__resumo { margin-bottom: var(--esp-sm); }
+@media screen and (max-width: 899px) {
+  .grupo-placa__resumo { grid-template-columns: 1fr 1fr; }
+  .grupo-placa__id { grid-column: 1 / -1; }
+  .grupo-placa__valor { text-align: left; }
+  .grupo-placa__valor::before { content: attr(data-rotulo) ": "; color: var(--marca-prata); font-size: var(--texto-xs); text-transform: uppercase; }
+}
+.acoes--linha .btn, .acoes--ciclo .btn { white-space: nowrap; }
+.servicos-devidos { list-style: none; margin: var(--esp-xs) 0 0; padding: 0; display: grid; gap: var(--esp-xs); }
+.servicos-devidos li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--esp-sm); font-size: var(--texto-sm); }
+.devedor-servicos > td { padding-top: 0; }
+@media screen and (max-width: 899px) { table.responsiva tbody tr.devedor-servicos { border: 0; background: transparent; padding: 0 var(--esp-sm); } }

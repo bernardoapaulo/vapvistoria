@@ -26,7 +26,7 @@
           <option value="motor" {% if f.servico == "motor" %}selected{% endif %}>Só motor</option>
           <option value="chassi" {% if f.servico == "chassi" %}selected{% endif %}>Só chassi</option>
           <option value="ambos" {% if f.servico == "ambos" %}selected{% endif %}>Motor e chassi</option></select></div>
-      <div class="campo"><label for="f-recebimento">Recebimento</label>
+      <div class="campo"><label for="f-recebimento">Pagamento</label>
         <select id="f-recebimento" name="recebimento"><option value="">Todos</option>
           {% for v, r in recebimento_opcoes %}<option value="{{ v }}" {% if v == f.recebimento %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
       <div class="campo"><label for="f-campo-data">Filtrar período por</label>
@@ -45,7 +45,7 @@
   <div class="cartao tabela-wrap">
     {% if object_list %}
     <table class="responsiva">
-      <thead><tr><th>Placa</th><th>Veículo</th><th>Cliente</th><th>Parceiro</th><th>Serviço</th><th>Técnico</th><th>Agendada</th><th>Concluída</th><th class="numero">Valor</th><th>Recebimento</th><th>Status</th><th>Documentos</th><th></th></tr></thead>
+      <thead><tr><th>Placa</th><th>Veículo</th><th>Cliente</th><th>Parceiro</th><th>Serviço</th><th>Técnico</th><th>Agendada</th><th>Concluída</th><th class="numero">Valor</th><th>Pagamento</th><th>Situação</th><th>Documentos</th><th></th></tr></thead>
       <tbody>
         {% for r in object_list %}
         <tr>
@@ -65,11 +65,13 @@
             <div class="acoes acoes--linha">
               <a class="btn btn--secundario btn--pequeno" href="{{ r.get_absolute_url }}">Ver</a>
               {% if pode_editar and not r.lancado %}<a class="btn btn--secundario btn--pequeno" href="{% url 'regravacao_editar' r.pk %}">Editar</a>{% endif %}
-              {% if pode_concluir and not r.quitada and not r.cancelada %}
+              {% if pode_concluir and not r.lancado and not r.cancelada %}
                 <button type="button" class="btn btn--pequeno" data-concluir-reg data-url="{% url 'regravacao_concluir' r.pk %}" data-voltar="{{ request.get_full_path }}" data-placa="{{ r.placa }}"
                         data-concluida="{{ r.data_concluida|date:'Y-m-d' }}" data-tecnico="{{ r.tecnico_id|default_if_none:'' }}" data-situacao="{{ r.recebimento_situacao }}"
-                        data-forma="{{ r.forma_pagamento }}" data-recebimento="{{ r.data_recebimento|date:'Y-m-d' }}">Concluir</button>
+                        data-forma="{{ r.forma_pagamento }}" data-recebimento="{{ r.data_recebimento|date:'Y-m-d' }}">Marcar como concluído</button>
               {% endif %}
+              {% if not r.cancelada %}{% url 'regravacao_pagar' r.pk as u_pagar %}{% url 'regravacao_desfazer_pagamento' r.pk as u_desfazer %}
+                {% include "partials/ciclo_acoes.html" with concluido=True pago=r.quitada_ou_recebida saldo=r.valor quem=r.placa url_pagar=u_pagar url_desfazer=u_desfazer pode_pagar=perms.financeiro.add_recebimento pode_desfazer=perms.financeiro.estornar_recebimento %}{% endif %}
               {% if pode_emitir and r.status == "concluida" %}
                 <form method="post" action="{% url 'documento_emitir' r.pk 'declaracao' %}" target="_blank">{% csrf_token %}<button type="submit" class="btn btn--secundario btn--pequeno">{% include "partials/icone.html" with nome="file-text" %}Declaração</button></form>
               {% endif %}
@@ -93,8 +95,10 @@
   {% include "partials/paginacao.html" %}
 
   {% if pode_concluir %}{% include "regravacoes/dialogo_concluir.html" %}{% endif %}
+  {% include "partials/ciclo_dialogos.html" with formas=formas hoje=hoje %}
 {% endblock %}
 {% block scripts %}
   <script src="{% static 'js/vip_comum.js' %}"></script>
   <script src="{% static 'js/regravacoes_comum.js' %}"></script>
+  <script src="{% static 'js/ciclo.js' %}"></script>
 {% endblock %}

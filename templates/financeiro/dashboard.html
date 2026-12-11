@@ -41,6 +41,22 @@
     </a>
   </div>
 
+  {% if perms.financeiro.registrar_repasse %}
+  <section class="cartao" aria-labelledby="titulo-repasse-servicos">
+    <div class="cabecalho-pagina"><h2 id="titulo-repasse-servicos">Repasse Serviços (pequenos reparos)</h2>
+      <a class="btn btn--secundario btn--pequeno" href="{% url 'repasse_lista' %}">Abrir Repasse Serviços</a></div>
+    <div class="resumo-valores">
+      <div><span>VAP recebido no período (receita)</span><strong>{{ p.repasse_servicos.vap_recebido|moeda }}</strong></div>
+      <div><span>VAP a receber (clientes devendo)</span><strong>{{ p.repasse_servicos.vap_a_receber|moeda }}</strong></div>
+      <div><span>Repasse a pagar (pendente)</span><strong>{{ p.repasse_servicos.repasse_pendente|moeda }}</strong></div>
+      <div><span>Repassado no período</span><strong>{{ p.repasse_servicos.repassado_periodo|moeda }}</strong></div>
+      <div><span>Repassado no total</span><strong>{{ p.repasse_servicos.repassado_total|moeda }}</strong></div>
+      <div><span>Repasse previsto (clientes ainda devendo)</span><strong>{{ p.repasse_servicos.repasse_previsto|moeda }}</strong></div>
+    </div>
+    <p class="campo__ajuda">Só a parte da VAP é receita. O repasse à empresa terceirizada não é despesa nem receita: fica em "a pagar" até ser repassado.</p>
+  </section>
+  {% endif %}
+
   <section class="cartao">
     <h2>Faturamento × dinheiro recebido</h2>
     <div class="resumo-valores">

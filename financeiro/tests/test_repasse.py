@@ -301,7 +301,7 @@ class AbaRepasseServicosTest(BaseRepasseTest):
         resposta = self.client.get(reverse("repasse_lista"))
         self.assertEqual(resposta.status_code, 200)
         self.assertEqual(len(resposta.context["object_list"]), 2)
-        for texto in ("Placa", "Modelo/Veículo", "Data", "Serviço", "Valor recebido", "Valor VAP (20%)", "Total a repassar (80%)"):
+        for texto in ("Data", "Serviço", "Recebido", "VAP (20%)", "A repassar (80%)", "1 serviço"):
             self.assertContains(resposta, texto)
         self.assertContains(resposta, "ABC1234")
         self.assertContains(resposta, "Fiat Uno")
@@ -311,7 +311,7 @@ class AbaRepasseServicosTest(BaseRepasseTest):
         self.assertContains(resposta, "A Receber")                       # situação em texto, não só cor
 
     def test_filtros_busca_mes_pagamento_repasse_e_ordenacao(self):
-        lista = lambda **f: [a.pk for a in self.client.get(reverse("repasse_lista"), f).context["object_list"]]
+        lista = lambda **f: [a.pk for g in self.client.get(reverse("repasse_lista"), f).context["object_list"] for a in g.servicos]
         self.assertEqual(lista(q="xyz-9876"), [self.aberto.pk])
         self.assertEqual(lista(q="uno"), [self.pago.pk])
         self.assertEqual(lista(q="João"), [self.aberto.pk])
@@ -321,14 +321,12 @@ class AbaRepasseServicosTest(BaseRepasseTest):
         self.assertEqual(lista(repasse="a_repassar"), [self.pago.pk])
         self.assertEqual(lista(repasse="aguardando"), [self.aberto.pk])
         self.assertEqual(lista(ordem="data_desc"), [self.pago.pk, self.aberto.pk])
-        self.assertEqual(lista(ordem="data_asc"), [self.aberto.pk, self.pago.pk])
-        self.assertEqual(lista(ordem="valor_desc"), [self.pago.pk, self.aberto.pk])
-        self.assertEqual(lista(ordem="valor_asc"), [self.aberto.pk, self.pago.pk])
+        self.assertEqual(lista(grupos="placa"), [self.pago.pk, self.aberto.pk])      # ABC1234 antes de XYZ9876
         self.assertEqual(lista(mes="lixo"), lista())                      # filtro inválido não quebra a tela
 
     def test_situacao_do_repasse_muda_quando_e_repassado(self):
         repasse.repassar([self.parcela_de(self.pago.recebimentos.get()).pk], self.hoje, "pix", self.admin)
-        self.assertEqual([a.pk for a in self.client.get(reverse("repasse_lista"), {"repasse": "repassado"}).context["object_list"]], [self.pago.pk])
+        self.assertEqual([a.pk for g in self.client.get(reverse("repasse_lista"), {"repasse": "repassado"}).context["object_list"] for a in g.servicos], [self.pago.pk])
         self.assertContains(self.client.get(reverse("repasse_lista")), "Repassado")
 
     def test_csv_e_pdf_do_filtro_sem_dados_do_cliente(self):
@@ -432,3 +430,120 @@ class CorrecaoDosDadosAntigosTest(BaseRepasseTest):
 
     def test_nada_a_corrigir(self):
         self.assertIn("nenhum recebimento", self.saida())
+
+
+class RepasseAgrupadoPorPlacaTest(BaseRepasseTest):
+    """Uma linha por placa (totais certos), PDF de uma e de várias placas, seleção, repasse em lote e permissões."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.admin)
+        self.a1 = self.reparo_concluido("250.00")                                           # ABC1234 (2 serviços)
+        self.a2 = self.reparo_concluido("100.00")
+        self.b1 = self.reparo_concluido("200.00", veiculo=self.veiculo_outro, cliente=self.outro_cliente)    # XYZ9876
+        for a in (self.a1, self.b1):
+            self.receber(a)
+
+    def grupos(self, **f):
+        return self.client.get(reverse("repasse_lista"), f).context["object_list"]
+
+    def test_totais_por_placa_conferem_com_a_tela_e_com_o_rodape(self):
+        g = {x.placa: x for x in self.grupos()}
+        self.assertEqual((g["ABC1234"].quantidade, g["ABC1234"].recebido, g["ABC1234"].vap, g["ABC1234"].a_repassar),
+                         (2, D("250.00"), D("70.00"), D("280.00")))
+        self.assertEqual((g["XYZ9876"].quantidade, g["XYZ9876"].vap, g["XYZ9876"].a_repassar), (1, D("40.00"), D("160.00")))
+        self.assertEqual(self.client.get(reverse("repasse_lista")).context["totais"],
+                         {"recebido": D("450.00"), "vap": D("110.00"), "a_repassar": D("440.00")})
+        self.assertContains(self.client.get(reverse("repasse_lista")), "2 serviços")
+
+    def test_250_vira_50_de_vap_e_200_de_repasse(self):
+        self.assertEqual(self.parcela_de(self.a1.recebimentos.get()).valor_vap, D("50.00"))
+        self.assertEqual(self.parcela_de(self.a1.recebimentos.get()).valor_repasse, D("200.00"))
+
+    def _texto_pdf(self, resposta):
+        from regravacoes.tests.base import texto_do_pdf
+        return texto_do_pdf(resposta.content)
+
+    def test_pdf_de_uma_placa_e_de_varias(self):
+        um = self.client.post(reverse("repasse_pdf_selecionados"), {"placas": [self.veiculo.pk]})
+        self.assertEqual((um.status_code, um["Content-Type"], um["Cache-Control"]), (200, "application/pdf", "no-store"))
+        texto = self._texto_pdf(um)
+        for esperado in ("Repasse de serviços", "ABC1234", "Resumo por placa", "Subtotal", "R$ 70,00", "R$ 280,00", "Página 1 de"):
+            self.assertIn(esperado, texto)
+        self.assertNotIn("XYZ9876", texto)
+        varios = self._texto_pdf(self.client.post(reverse("repasse_pdf_selecionados"), {"placas": [self.veiculo.pk, self.veiculo_outro.pk]}))
+        self.assertIn("XYZ9876", varios)
+        self.assertIn("R$ 110,00", varios)                       # total geral VAP = soma das duas placas
+        for pessoal in ("Maria", "João"):
+            self.assertNotIn(pessoal, varios)                    # nenhum dado do cliente
+
+    def test_pdf_do_filtro_atual_respeita_o_filtro(self):
+        r = self.client.get(reverse("repasse_pdf"), {"q": "xyz"})
+        self.assertEqual(r.status_code, 200)
+        texto = self._texto_pdf(r)
+        self.assertIn("XYZ9876", texto)
+        self.assertNotIn("ABC1234", texto)
+
+    def test_validacao_no_servidor(self):
+        url = reverse("repasse_pdf_selecionados")
+        self.assertEqual(self.client.post(url, {"placas": ["999999"]}, follow=True).redirect_chain[-1][0], reverse("repasse_lista"))
+        self.assertIn("Nenhuma das placas", textos(self.client.post(url, {"placas": ["999999"]}, follow=True)))
+        self.assertIn("Selecione ao menos", textos(self.client.post(url, {}, follow=True)))
+        muitas = [str(i) for i in range(1, 200)]
+        self.assertIn("no máximo", textos(self.client.post(url, {"placas": muitas}, follow=True)))
+        self.assertEqual(self.client.get(url).status_code, 405)
+        # placa sem pequeno reparo concluído (veículo de outro serviço) não entra
+        self.criar(tipo_servico=self.limpeza, status="concluido")
+        self.assertIn("Nenhuma das placas", textos(self.client.post(url, {"placas": [self.veiculo.pk + 1000]}, follow=True)))
+
+    def test_funcionario_nao_gera_pdf_nem_repassa(self):
+        self.client.force_login(self.func)
+        self.assertEqual(self.client.post(reverse("repasse_pdf_selecionados"), {"placas": [self.veiculo.pk]}).status_code, 403)
+        self.assertEqual(self.client.post(reverse("repasse_repassar_placas"), {"placas": [self.veiculo.pk], "forma": "pix"}).status_code, 403)
+
+    def test_emissao_do_pdf_fica_na_auditoria(self):
+        from financeiro.models import RegistroAuditoria
+        self.client.post(reverse("repasse_pdf_selecionados"), {"placas": [self.veiculo.pk]})
+        self.assertTrue(RegistroAuditoria.objects.filter(acao="pdf_emitido", usuario=self.admin).exists())
+
+    def test_repassar_varias_placas_de_uma_vez_marca_so_o_que_ja_foi_pago(self):
+        r = self.client.post(reverse("repasse_repassar_placas"), {
+            "placas": [self.veiculo.pk, self.veiculo_outro.pk], "forma": "pix", "data": self.hoje.isoformat()}, follow=True)
+        self.assertIn("2 repasse(s)", textos(r))                  # a2 ainda não foi paga: não entra
+        from financeiro.models import RepasseRecebimento
+        self.assertEqual(RepasseRecebimento.objects.filter(repassado_em__isnull=False).count(), 2)
+        again = self.client.post(reverse("repasse_repassar_placas"), {"placas": [self.veiculo.pk], "forma": "pix"}, follow=True)
+        self.assertIn("Não há repasse pendente", textos(again))
+
+
+class QuadroRepasseNoFinanceiroTest(BaseRepasseTest):
+    """Pago: 20% é receita da VAP e 80% fica a repassar (nunca despesa). Concluído e não pago: VAP previsto + 100% no devedor."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.admin)
+        self.pago = self.reparo_concluido("250.00")
+        self.receber(self.pago)
+        self.devendo = self.reparo_concluido("100.00", veiculo=self.veiculo_outro, cliente=self.outro_cliente)
+
+    def test_resumo_vap_e_repasse(self):
+        r = services.resumo_repasse_servicos(periodos.mes_atual() if hasattr(periodos, "mes_atual") else services.periodo_do_mes(self.hoje.year, self.hoje.month))
+        self.assertEqual((r["vap_recebido"], r["repasse_pendente"]), (D("50.00"), D("200.00")))
+        self.assertEqual((r["vap_a_receber"], r["repasse_previsto"]), (D("20.00"), D("80.00")))
+        self.assertEqual((r["repassado_periodo"], r["repassado_total"]), (D("0.00"), D("0.00")))
+
+    def test_oitenta_por_cento_nao_vira_despesa_nem_receita(self):
+        painel = services.painel(services.periodo_do_mes(self.hoje.year, self.hoje.month), self.hoje)
+        self.assertEqual((painel["recebido"], painel["pago"]), (D("50.00"), D("0.00")))     # receita 50; nenhuma despesa
+        self.assertEqual(painel["a_repassar"], D("200.00"))
+
+    def test_tela_mostra_o_quadro_e_o_devedor_mostra_a_parte_da_vap(self):
+        self.assertContains(self.client.get(reverse("financeiro")), "Repasse Serviços (pequenos reparos)")
+        pagina = self.client.get(reverse("devedores"))
+        self.assertContains(pagina, "R$ 100,00")                    # o cliente deve 100%
+        self.assertContains(pagina, "VAP R$ 20,00")
+
+    def test_repassar_atualiza_o_quadro(self):
+        repasse.repassar([self.parcela_de(self.pago.recebimentos.get()).pk], self.hoje, "pix", self.admin)
+        r = services.resumo_repasse_servicos(services.periodo_do_mes(self.hoje.year, self.hoje.month))
+        self.assertEqual((r["repasse_pendente"], r["repassado_total"], r["repassado_periodo"]), (D("0.00"), D("200.00"), D("200.00")))

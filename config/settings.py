@@ -170,3 +170,17 @@ if (NA_VERCEL or NA_RENDER) and not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
+
+# Logs na saída padrão (no Render: aba Logs). Sem isto, com DEBUG=False o Django NÃO escreve o traceback dos erros 500.
+# Nada de dados pessoais nem segredos nas mensagens (as do sistema trazem só números de registro e nomes de variáveis).
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"simples": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "simples"}},
+    "loggers": {
+        "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
+        "django.security": {"handlers": ["console"], "level": "WARNING", "propagate": False},
+        "vap": {"handlers": ["console"], "level": "INFO", "propagate": False},
+    },
+}

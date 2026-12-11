@@ -10,7 +10,7 @@
 
   <form method="post" enctype="multipart/form-data" novalidate class="cartao" data-reg-formulario data-url-veiculo="{% url 'regravacao_veiculo' %}">
     {% csrf_token %}
-    {% if form.non_field_errors %}<div class="erro-geral" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    {% include "partials/resumo_erros.html" %}
 
     <h2 class="secao-form">Indicação e cliente</h2>
     <div class="grade-campos">
@@ -57,6 +57,7 @@
     <div class="grade-campos">
       <div class="campo campo--larga campo--check">
         {{ form.proprietario_e_cliente }} <label for="{{ form.proprietario_e_cliente.id_for_label }}">{{ form.proprietario_e_cliente.label }}</label>
+        {% for erro in form.proprietario_e_cliente.errors %}<div class="campo__erro">{{ erro }}</div>{% endfor %}
         <div class="campo__ajuda">O proprietário é quem consta no documento do veículo e aparece na declaração. Marcando, o campo abaixo é preenchido com o cliente e travado; a declaração mostra "Solicitante: O MESMO".</div>
       </div>
       {% include "vip_preparacao/campo.html" with campo=form.proprietario larga=1 %}
@@ -70,6 +71,7 @@
         <label class="servico-opcao"><span>{{ form.servico_chassi }} Regravação de Chassi</span></label>
         <div class="campo__ajuda">Marque um ou os dois. Define quais autorizações são exigidas e o texto dos documentos.</div>
         {% for erro in form.servico_motor.errors %}<div class="campo__erro">{{ erro }}</div>{% endfor %}
+        {% for erro in form.servico_chassi.errors %}<div class="campo__erro">{{ erro }}</div>{% endfor %}
       </fieldset>
       <div class="campo campo--larga campo--check{% if form.pendente.errors %} campo--com-erro{% endif %}">
         {{ form.pendente }} <label for="{{ form.pendente.id_for_label }}">{{ form.pendente.label }}: aguardando documento, pagamento ou confirmação</label>
@@ -92,6 +94,7 @@
       <fieldset class="campo{% if form.recebimento_situacao.errors %} campo--com-erro{% endif %}">
         <legend>Situação</legend>
         {{ form.recebimento_situacao }}
+        {% for erro in form.recebimento_situacao.errors %}<div class="campo__erro">{{ erro }}</div>{% endfor %}
       </fieldset>
       {% include "vip_preparacao/campo.html" with campo=form.forma_pagamento ajuda="Obrigatória quando Recebido." %}
       {% include "vip_preparacao/campo.html" with campo=form.data_recebimento ajuda="Obrigatória quando Recebido." %}

@@ -12,7 +12,7 @@ from django.core.files.base import ContentFile
 from django.db import transaction
 from django.utils import timezone
 
-from atendimentos import historico as historico_atendimento
+from atendimentos import ciclo, historico as historico_atendimento
 from atendimentos.models import Atendimento
 from cadastros.models import Veiculo
 from financeiro import regras as financeiro
@@ -165,12 +165,13 @@ def lancar(registro, usuario):
         antes = historico_atendimento.estado(a)
         a.status, a.valor_cobrado, a.desconto, a.data_atendimento, a.tipo_servico = (
             Atendimento.Status.CONCLUIDO, valor, ZERO, r.data_concluida, servico)
+        a.data_conclusao = r.data_concluida
         a.save()
         historico_atendimento.registrar_mudancas(a, antes, usuario)
     else:
         a = Atendimento.objects.create(
             cliente=r.cliente, tipo_servico=servico, veiculo=veiculo, data_atendimento=r.data_concluida,
-            valor_cobrado=valor, desconto=ZERO, status=Atendimento.Status.CONCLUIDO,
+            valor_cobrado=valor, desconto=ZERO, status=Atendimento.Status.CONCLUIDO, data_conclusao=r.data_concluida,
             observacoes=f"Gerado pela regravação #{r.pk}.", registrado_por=usuario)
         historico_atendimento.registrar_criacao(a, usuario)
     if recebido:
@@ -251,5 +252,48 @@ def registrar_andamento(registro, usuario, data_concluida=None, tecnico=None, si
     r.save()
     registrar_edicao(r, antes, usuario)
     lancar(r, usuario)
+    registro.__dict__.update(r.__dict__)
+    return r
+
+
+@transaction.atomic
+def pagar(registro, forma, data, usuario, valor=None):
+    """
+    "Marcar como pago": antes de concluir só registra o pagamento (o recebimento entra no Financeiro, na data do
+    pagamento, quando a regravação for concluída e lançada); depois de lançada, cria o recebimento agora, uma só vez.
+    """
+    r = RegistroRegravacao.objects.select_for_update().get(pk=registro.pk)
+    if r.cancelada:
+        raise ValidationError("Regravação cancelada não recebe pagamento.")
+    if r.lancado:
+        ciclo.pagar([r.atendimento], forma, data, usuario, valor)
+    elif r.recebimento_situacao == Situacao.RECEBIDO:
+        raise ValidationError("O pagamento desta regravação já está registrado (talvez em outra aba). Atualize a página.")
+    else:
+        if not r.valor or r.valor <= 0:
+            raise ValidationError("Informe o valor da regravação (editar) antes de marcar como paga.")
+        financeiro.exigir_mes_aberto(data, acao="registrar o pagamento da regravação")
+    antes = estado(r)
+    r.recebimento_situacao, r.forma_pagamento, r.data_recebimento, r.alterado_por = Situacao.RECEBIDO, forma, data, usuario
+    r.save(update_fields=["recebimento_situacao", "forma_pagamento", "data_recebimento", "alterado_por", "alterado_em"])
+    registrar_edicao(r, antes, usuario)
+    _gravar(r, Tipo.FINANCEIRO, "", f"Marcada como paga em {data:%d/%m/%Y}", usuario)
+    registro.__dict__.update(r.__dict__)
+    return r
+
+
+@transaction.atomic
+def desfazer_pagamento(registro, motivo, usuario):
+    """Estorna o recebimento (se já lançado) e volta o pagamento para "pendente". O estorno fica registrado."""
+    r = RegistroRegravacao.objects.select_for_update().get(pk=registro.pk)
+    if r.recebimento_situacao != Situacao.RECEBIDO:
+        raise ValidationError("Esta regravação não está paga.")
+    if r.lancado:
+        ciclo.desfazer_pagamento([r.atendimento], motivo, usuario)
+    antes = estado(r)
+    r.recebimento_situacao, r.alterado_por = Situacao.PENDENTE, usuario
+    r.save(update_fields=["recebimento_situacao", "alterado_por", "alterado_em"])
+    registrar_edicao(r, antes, usuario)
+    _gravar(r, Tipo.FINANCEIRO, "", "Pagamento desfeito (recebimento estornado)", usuario)
     registro.__dict__.update(r.__dict__)
     return r

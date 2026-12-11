@@ -4,6 +4,7 @@ Pequenos reparos FICTÍCIOS para testar o Repasse Serviços: pagos e a receber, 
 terceirizada). Usado por `popular_dados`; nunca usa dados reais. Meses fechados são evitados (a regra os bloqueia).
 """
 from datetime import timedelta
+from decimal import Decimal
 
 from django.utils import timezone
 
@@ -85,5 +86,74 @@ def gerar_repasses(usuarios):
         vip.recalcular_total(r)
         vip.registrar_criacao(r, admin)
         vip.concluir(r, None, "pix", _data_aberta(8, hoje), admin, False)
+        criados += 1
+    return criados
+
+
+# ---------- Ciclo do serviço: Situação (concluído...) x Pagamento (A Receber / Pago) ----------
+MARCA_CICLO = "Dados fictícios (ciclo do serviço)."
+
+
+def gerar_ciclo(usuarios):
+    """
+    Cenários do ciclo novo, pelas regras de verdade (nada é gravado direto):
+    - concluído e pago; concluído e A Receber (do mês e de meses anteriores = atrasado); pago ANTES de concluir;
+    - pequenos reparos de várias placas, uma delas com três serviços (um pago, dois a receber);
+    - regravação paga antes de concluir. Idempotente. Devolve quantos registros criou.
+    """
+    from atendimentos import ciclo
+    from regravacoes.models import RegistroRegravacao
+    admin, hoje = usuarios[0], timezone.localdate()
+    clientes = list(Cliente.objects.order_by("id")[:6])
+    if len(clientes) < 3:
+        return 0
+    consulta = TipoServico.objects.filter(categoria=TipoServico.Categoria.CONSULTA).first()
+    vistoria = TipoServico.objects.filter(categoria=TipoServico.Categoria.VISTORIA).first()
+    reparos = list(TipoServico.objects.filter(categoria=TipoServico.Categoria.REPAROS))
+    criados = 0
+    ja_tem = Atendimento.objects.filter(observacoes=MARCA_CICLO).exists()
+
+    def novo(cliente, placa, servico, dias, status=Atendimento.Status.EM_ANDAMENTO):
+        data = _data_aberta(dias, hoje)
+        veiculo, _ = Veiculo.objects.get_or_create(placa=placa, defaults={"proprietario": cliente})
+        a = Atendimento.objects.create(
+            cliente=cliente, tipo_servico=servico, veiculo=veiculo, data_atendimento=data, valor_cobrado=servico.valor_padrao,
+            status=status, observacoes=MARCA_CICLO, registrado_por=admin)
+        return a, data
+
+    if vistoria and not ja_tem:
+        a, d = novo(clientes[0], "CIC1A01", vistoria, 5)                      # concluído e pago
+        ciclo.concluir([a], admin, d)
+        ciclo.pagar([a], "pix", d, admin)
+        a, d = novo(clientes[1], "CIC1A02", vistoria, 2)                      # concluído, A Receber (mês atual)
+        ciclo.concluir([a], admin, d)
+        a, d = novo(clientes[1], "CIC1A03", vistoria, 45)                     # concluído, A Receber (mês anterior: atrasado)
+        ciclo.concluir([a], admin, d)
+        a, d = novo(clientes[2], "CIC1A04", vistoria, 1)                      # pago ANTES de concluir
+        ciclo.pagar([a], "dinheiro", d, admin)
+        criados += 4
+    if consulta and not ja_tem:
+        a, d = novo(clientes[2], "CIC2A05", consulta, 70)                     # consulta antiga, A Receber (atrasada)
+        ciclo.concluir([a], admin, d)
+        criados += 1
+    if len(reparos) >= 2 and not ja_tem:
+        # Várias placas de pequenos reparos; CIC3A06 tem três serviços (um pago, dois a receber)
+        plano = [("CIC3A06", reparos[0], 20, True), ("CIC3A06", reparos[1], 14, False), ("CIC3A06", reparos[0], 3, False),
+                 ("CIC3A07", reparos[1], 9, True), ("CIC3A08", reparos[0], 6, False)]
+        for placa, servico, dias, pago in plano:
+            a, d = novo(clientes[3 % len(clientes)], placa, servico, dias)
+            ciclo.concluir([a], admin, d)
+            if pago:
+                ciclo.pagar([a], "pix", d, admin)
+            criados += 1
+    # Regravação paga antes de ser concluída (o recebimento entra ao concluir)
+    if not RegistroRegravacao.objects.filter(placa="CIC9A99").exists():
+        r = RegistroRegravacao.objects.create(
+            cliente=clientes[0], placa="CIC9A99", marca="Fiat", modelo="Uno Fictício", ano_modelo="2011/2012", cor="branco",
+            chassi="9BD00000000000999", servico_chassi=True, valor=Decimal("400.00"), observacao=MARCA_CICLO,
+            criado_por=admin, alterado_por=admin)
+        from regravacoes import regras as regras_regravacao
+        regras_regravacao.registrar_criacao(r, admin)
+        regras_regravacao.pagar(r, "pix", _data_aberta(1, hoje), admin)
         criados += 1
     return criados

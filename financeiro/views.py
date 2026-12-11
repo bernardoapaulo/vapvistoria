@@ -21,6 +21,7 @@ from django.utils.functional import cached_property
 from django.views import View
 from django.views.generic import FormView, ListView, TemplateView
 
+from atendimentos import views_ciclo as ciclo_views
 from cadastros.crud import CriarCrud, DetalheCrud, EditarCrud, ExcluirCrud, ListaCrud
 from cadastros.models import Cliente
 from dashboard import inicio, periodos
@@ -189,8 +190,27 @@ class Devedores(ModuloFinanceiro, ListView):
             "form": self.form, "devedores": inicio.preparar(ctx["devedores"], self.hoje),
             "total_geral": inicio.total_devido(self.linhas), "querystring": parametros.urlencode(),
             "pode_receber": self.request.user.has_perm("financeiro.add_recebimento"),
+            "formas": FormaPagamento.choices, "hoje": self.hoje,
         })
         return ctx
+
+
+class DevedorPagar(ciclo_views.Pagar):
+    """"Marcar como pago" de um serviço concluído e não pago, direto da lista de devedores (mesmo código dos módulos)."""
+    permission_required = ["financeiro.ver_financeiro", "financeiro.add_recebimento"]
+
+    def atendimentos_do_registro(self, request, pk):
+        return [get_object_or_404(inicio.base_devedores(), pk=pk)]
+
+    def url_padrao(self, pk):
+        return reverse("devedores")
+
+
+class DevedorReceberTudo(DevedorPagar):
+    """"Receber tudo deste cliente": quita todos os serviços concluídos e não pagos dele, com a mesma forma e data."""
+
+    def atendimentos_do_registro(self, request, pk):
+        return list(inicio.base_devedores(cliente=get_object_or_404(Cliente, pk=pk)))
 
 
 # ---------- Contas a pagar ----------

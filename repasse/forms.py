@@ -38,6 +38,19 @@ class FiltroRepasseForm(forms.Form):
                  ("valor_desc", "Valor (maior)"), ("valor_asc", "Valor (menor)")])
 
 
+class RepassarPlacasForm(forms.Form):
+    from financeiro.models import FormaPagamento
+    forma = forms.ChoiceField(choices=FormaPagamento.choices, error_messages={"required": "Informe a forma de pagamento."})
+    data = forms.DateField(required=False)
+
+    def clean_data(self):
+        from django.utils import timezone
+        data = self.cleaned_data.get("data") or timezone.localdate()
+        if data > timezone.localdate():
+            raise forms.ValidationError("A data não pode ser no futuro.")
+        return data
+
+
 class ConfiguracaoRepasseForm(forms.ModelForm):
     class Meta:
         from financeiro.models import ConfiguracaoRepasse

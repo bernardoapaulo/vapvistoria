@@ -157,8 +157,8 @@ class ConfiguracaoEmpresa(models.Model):
 # ---------- Registro ----------
 class RegistroRegravacao(Auditavel):
     class Situacao(models.TextChoices):
-        PENDENTE = "pendente", "Pendente"
-        RECEBIDO = "recebido", "Recebido"
+        PENDENTE = "pendente", "A Receber"
+        RECEBIDO = "recebido", "Pago"
 
     class Status(models.TextChoices):
         SOLICITADA = "solicitada", "Solicitada"
@@ -234,6 +234,11 @@ class RegistroRegravacao(Auditavel):
     def lancado(self):
         """Está no Financeiro (atendimento concluído criado), pago ou ainda a receber."""
         return self.lancado_em is not None
+
+    @property
+    def quitada_ou_recebida(self):
+        """Pagamento registrado (mesmo antes de a regravação ser concluída e lançada)."""
+        return self.recebimento_situacao == self.Situacao.RECEBIDO
 
     @property
     def quitada(self):

@@ -48,8 +48,8 @@ class BaseFinanceiroTest(BaseAtendimentoTest):
         self.receber(self.b1, forma="pix", data=d(12, 2))
 
         limpa = dict(cliente=self.outro_cliente, veiculo=self.veiculo_outro, tipo_servico=self.limpeza)
-        self.a5 = self.criar(status="solicitado", data_atendimento=d(18, 4), valor_cobrado=Decimal("80"), **limpa)
-        self.a6 = self.criar(status="solicitado", data_atendimento=d(25, 4), valor_cobrado=Decimal("70"), **limpa)
+        self.a5 = self.criar(status="concluido", data_atendimento=d(18, 4), valor_cobrado=Decimal("80"), **limpa)
+        self.a6 = self.criar(status="concluido", data_atendimento=d(25, 4), valor_cobrado=Decimal("70"), **limpa)
         self.a7 = self.criar(status="concluido", data_atendimento=d(15, 1), valor_cobrado=Decimal("120"), **limpa)
 
         self.cat = {c.nome: c for c in CategoriaDespesa.objects.all()}

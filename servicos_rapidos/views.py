@@ -18,6 +18,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 from django.views.generic import FormView, ListView
 
+from atendimentos import views_ciclo as ciclo_views
 from atendimentos.models import Atendimento
 from cadastros.models import Cliente, Veiculo
 from cadastros.validators import normalizar_placa
@@ -68,6 +69,10 @@ class Lista(_ModuloView, PermissionRequiredMixin, ListView):
                 qs = qs.filter(data_atendimento__lte=c["ate"])
             if c["cliente"]:
                 qs = qs.filter(cliente=c["cliente"])
+            if c["situacao"] == "concluido":
+                qs = qs.filter(status=Atendimento.Status.CONCLUIDO)
+            elif c["situacao"] == "andamento":
+                qs = qs.exclude(status=Atendimento.Status.CONCLUIDO)
             if c["pagamento"] == PAGO:
                 qs = qs.filter(saldo__lte=0)
             elif c["pagamento"] == A_RECEBER:
@@ -80,7 +85,7 @@ class Lista(_ModuloView, PermissionRequiredMixin, ListView):
         parametros = g.copy()
         parametros.pop("page", None)
         ctx.update(
-            f={k: g.get(k, "") for k in ("q", "de", "ate", "cliente", "pagamento")},
+            f={k: g.get(k, "") for k in ("q", "de", "ate", "cliente", "pagamento", "situacao")},
             clientes=Cliente.objects.filter(atendimentos__tipo_servico__categoria=self.modulo.categoria)
             .only("id", "nome").order_by("nome").distinct(),
             querystring=parametros.urlencode(),
@@ -199,3 +204,28 @@ class ReceberTudo(_ModuloView, PermissionRequiredMixin, View):
             else:
                 messages.success(request, regras.resumo_de_recebimento(qtd, total))
         return redirect(_voltar(request, self.url("lista")))
+
+
+# ---------- Concluir / pagar / desfazer (código único em atendimentos/views_ciclo.py) ----------
+class _DoModulo(_ModuloView):
+    def atendimentos_do_registro(self, request, pk):
+        return [get_object_or_404(regras.atendimentos_do_modulo(self.modulo), pk=pk)]     # só do próprio módulo
+
+    def url_padrao(self, pk):
+        return self.url("lista")
+
+
+class Concluir(_DoModulo, ciclo_views.Concluir):
+    pass
+
+
+class Pagar(_DoModulo, ciclo_views.Pagar):
+    pass
+
+
+class DesfazerPagamento(_DoModulo, ciclo_views.DesfazerPagamento):
+    pass
+
+
+class ReabrirServico(_DoModulo, ciclo_views.Reabrir):
+    pass

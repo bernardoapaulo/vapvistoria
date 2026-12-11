@@ -8,9 +8,11 @@ from django.views import View
 from cadastros.crud import CriarCrud, DetalheCrud, EditarCrud, ExcluirCrud, ListaCrud
 from cadastros.models import Aluno, Cliente, Veiculo
 from financeiro.forms import RecebimentoForm
+from django.utils import timezone
+from financeiro.models import FormaPagamento
 from servicos.models import TipoServico
 
-from . import historico
+from . import historico, views_ciclo as ciclo_views
 from .forms import AtendimentoForm, FiltroAtendimentoForm
 from .models import Atendimento
 
@@ -61,6 +63,7 @@ class AtendimentoLista(ListaCrud):
         ctx = super().get_context_data(**kwargs)
         g = self.request.GET
         ctx.update({
+            "formas": FormaPagamento.choices, "hoje": timezone.localdate(),
             "status_opcoes": Status.choices,
             "categorias": self._categorias(),
             "pagamentos": Atendimento.SituacaoPagamento.choices,
@@ -87,6 +90,8 @@ class AtendimentoDetalhe(DetalheCrud):
         acoes = []
         if pode_mudar:
             for destino in Atendimento.TRANSICOES[a.status]:
+                if destino == Status.CONCLUIDO or a.status == Status.CONCLUIDO:
+                    continue           # concluir e reabrir serviço: botões do ciclo (atendimentos/ciclo.py)
                 if a.fechado:  # sair de Concluído/Cancelado = reabrir
                     if pode_reabrir:
                         acoes.append({"status": destino.value, "rotulo": "Reabrir", "classe": "", "confirmar": ""})
@@ -98,6 +103,7 @@ class AtendimentoDetalhe(DetalheCrud):
                     })
         ctx.update({
             "historico": a.historico.select_related("usuario"),
+            "formas": FormaPagamento.choices, "hoje": timezone.localdate(),
             "acoes": acoes,
             # Recebimentos (app financeiro): quem tem `add_recebimento` registra; só o Administrador estorna/edita.
             "pode_receber": (
@@ -205,3 +211,28 @@ class AtendimentoReceber(PermissionRequiredMixin, View):
                 messages.error(request, erros[0])
         voltar = request.POST.get("voltar", "")
         return redirect(voltar if voltar.startswith("/financeiro/") else a)  # "Contas a receber" volta para a lista
+
+
+# ---------- Concluir / pagar / desfazer (código único em views_ciclo.py) ----------
+class _DoAtendimento:
+    def atendimentos_do_registro(self, request, pk):
+        return [get_object_or_404(Atendimento, pk=pk)]
+
+    def url_padrao(self, pk):
+        return reverse("atendimento_detalhe", args=[pk])
+
+
+class AtendimentoConcluir(_DoAtendimento, ciclo_views.Concluir):
+    pass
+
+
+class AtendimentoPagar(_DoAtendimento, ciclo_views.Pagar):
+    pass
+
+
+class AtendimentoDesfazerPagamento(_DoAtendimento, ciclo_views.DesfazerPagamento):
+    pass
+
+
+class AtendimentoReabrirServico(_DoAtendimento, ciclo_views.Reabrir):
+    pass

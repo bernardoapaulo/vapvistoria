@@ -1,0 +1,5 @@
+{# Duas etiquetas de TEXTO (nunca só cor): situação do serviço e pagamento. Uso: include com situacao, pagamento (texto), pago (bool), concluido (bool) #}
+<span class="etiquetas-ciclo">
+  <span class="etiqueta {% if concluido %}etiqueta--concluido{% else %}etiqueta--andamento{% endif %}"><span class="so-leitor">Situação: </span>{{ situacao }}</span>
+  <span class="etiqueta {% if pago %}etiqueta--pagto-pago{% else %}etiqueta--pagto-pendente{% endif %}"><span class="so-leitor">Pagamento: </span>{{ pagamento }}</span>
+</span>

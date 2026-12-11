@@ -4,7 +4,7 @@
   <h1>{{ titulo }}</h1>
   <form method="post" class="cartao" novalidate>
     {% csrf_token %}
-    {% if form.non_field_errors %}<div class="erro-geral" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    {% include "partials/resumo_erros.html" %}
     {% for campo in form %}
       {% if campo.field.widget.input_type == "checkbox" %}
         <div class="campo campo--check">{{ campo }} <label for="{{ campo.id_for_label }}">{{ campo.label }}</label></div>

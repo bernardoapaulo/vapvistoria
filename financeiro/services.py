@@ -76,7 +76,12 @@ def resultado_do_periodo(periodo):
 
 # ---------- A receber (competência) ----------
 def a_receber_base(cliente_id=None, de=None, ate=None):
-    qs = Atendimento.objects.exclude(status=Atendimento.Status.CANCELADO).annotate(saldo=dash.SALDO).filter(saldo__gt=0)
+    """
+    Conta a receber = serviço CONCLUÍDO e ainda não pago (saldo > 0). É a mesma base dos devedores (dashboard/inicio.py:
+    devedor = esta base de clientes), então os totais fecham e nada é contado duas vezes. Serviço em andamento é
+    "a realizar", não conta a receber.
+    """
+    qs = Atendimento.objects.filter(status=Atendimento.Status.CONCLUIDO).annotate(saldo=dash.SALDO).filter(saldo__gt=0)
     if cliente_id:
         qs = qs.filter(cliente_id=cliente_id)
     if de:
@@ -290,6 +295,27 @@ def conciliacao(periodo, recebido):
     return {"faturamento": faturamento, "recebido": recebido, "diferenca": faturamento - recebido}
 
 
+def resumo_repasse_servicos(periodo):
+    """
+    Quadro "Repasse Serviços" do Financeiro (pequenos reparos). Só a parte da VAP é receita; o resto é da empresa
+    terceirizada e fica em "Repasse a pagar" (nunca como despesa):
+    - VAP recebido: parte da VAP dos pagamentos do período; VAP a receber: parte da VAP do que o cliente ainda deve
+      (serviços concluídos e não pagos), a mesma base de "Contas a receber".
+    - Repasse a pagar (pendente) e já repassado (no período e no total), mais o repasse previsto do que ainda não foi pago.
+    """
+    reparos = Recebimento.objects.validos().no_periodo(periodo.inicio, periodo.fim).filter(
+        atendimento__tipo_servico__categoria=repasse.CATEGORIA_REPASSE)
+    a_receber = a_receber_base().filter(tipo_servico__categoria=repasse.CATEGORIA_REPASSE)
+    saldo_total = _soma(a_receber, "saldo")
+    vap_a_receber = a_receber.aggregate(t=Sum(repasse.expressao_receita(F("saldo"))))["t"] or ZERO
+    return {
+        "vap_recebido": repasse.receita_vap(reparos), "vap_a_receber": vap_a_receber,
+        "repasse_pendente": repasse.total_a_repassar(), "repasse_previsto": saldo_total - vap_a_receber,
+        "repassado_periodo": repasse.total_repassado_no_periodo(periodo),
+        "repassado_total": repasse.parcelas_validas().filter(repassado_em__isnull=False).aggregate(t=Sum("valor_repasse"))["t"] or ZERO,
+    }
+
+
 def painel(periodo, hoje=None):
     hoje = hoje or timezone.localdate()
     atual, antes = resultado_do_periodo(periodo), resultado_do_periodo(periodo.anterior)
@@ -306,6 +332,7 @@ def painel(periodo, hoje=None):
         },
         "a_receber": total_receber,
         "a_repassar": repasse.total_a_repassar(),
+        "repasse_servicos": resumo_repasse_servicos(periodo),
         "a_receber_atrasado": _soma(receber.filter(data_atendimento__lt=hoje), "saldo"),
         "a_pagar": total_pagar,
         "a_pagar_vencido": _soma(pagar.filter(vencimento__lt=hoje)),

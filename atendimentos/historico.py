@@ -4,6 +4,7 @@ histórico. Formulários e botões rápidos chamam estas funções, assim o hist
 nunca fica de fora e sempre sabe QUEM fez a mudança.
 """
 from django.db import transaction
+from django.utils import timezone
 from financeiro.dinheiro import reais
 
 from .models import Atendimento, HistoricoAtendimento
@@ -61,10 +62,11 @@ def registrar_mudancas(a, antes, usuario):
 
 
 @transaction.atomic
-def alterar_status(a, novo_status, usuario):
+def alterar_status(a, novo_status, usuario, data_conclusao=None):
     antes = estado(a)
     a.status = novo_status
-    a.save(update_fields=["status", "atualizado_em"])
+    a.data_conclusao = (data_conclusao or timezone.localdate()) if novo_status == Atendimento.Status.CONCLUIDO else None
+    a.save(update_fields=["status", "data_conclusao", "atualizado_em"])
     registrar_mudancas(a, antes, usuario)
 
 

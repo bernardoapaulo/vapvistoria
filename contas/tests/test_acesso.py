@@ -217,7 +217,7 @@ class AutocompletesInternosTest(BaseAcessoTest):
 
 class VipParaOFuncionarioTest(BaseAcessoTest):
     def preparar(self, **extra):
-        return {"valor": "100.00", "forma": "pix", "data": date.today().isoformat(), **extra}
+        return {"valor": "100.00", "pagamento": "recebido", "forma": "pix", "data": date.today().isoformat(), **extra}
 
     def test_funcionario_conclui_e_nao_ve_aviso_nem_link_do_financeiro(self):
         self.client.force_login(self.func)
@@ -238,7 +238,7 @@ class VipParaOFuncionarioTest(BaseAcessoTest):
         self.client.force_login(self.admin)
         resposta = self.client.post(reverse("vip_concluir", args=[self.registro.pk]), self.preparar(), follow=True)
         textos = " ".join(str(m) for m in get_messages(resposta.wsgi_request))
-        self.assertIn("lançados no Financeiro", textos)
+        self.assertIn("Registro concluído e recebimentos lançados no Financeiro", textos)
         self.assertContains(resposta, "/atendimentos/")
 
     def test_funcionario_ve_os_valores_do_registro_em_somente_leitura(self):

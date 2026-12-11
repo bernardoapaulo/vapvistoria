@@ -1,0 +1,59 @@
+{# Pop-ups compartilhados pelos 5 módulos (pagar, concluir, desfazer pagamento, reabrir). Uso: include com formas e hoje (e usa_concluir=True nos módulos que concluem/reabrem por aqui); voltar = página atual. #}
+{% if perms.financeiro.add_recebimento %}
+<dialog class="dialogo" id="dialogo-ciclo-pagar" aria-labelledby="dialogo-ciclo-pagar-titulo">
+  <div class="dialogo__cabecalho"><h2 id="dialogo-ciclo-pagar-titulo">Marcar como pago</h2>
+    <button type="button" class="btn btn--fantasma btn--pequeno" data-fechar-dialogo aria-label="Fechar">{% include "partials/icone.html" with nome="x" %}</button></div>
+  <p class="campo__ajuda"><strong data-ciclo-quem></strong>. O recebimento entra no Financeiro agora, uma única vez.</p>
+  <form method="post" action="" data-ciclo-form>
+    {% csrf_token %}<input type="hidden" name="voltar" value="{{ request.get_full_path }}">
+    <div class="campo"><label for="ciclo-forma">Forma de pagamento</label>
+      <select id="ciclo-forma" name="forma" required><option value="">Selecione...</option>{% for valor, rotulo in formas %}<option value="{{ valor }}">{{ rotulo }}</option>{% endfor %}</select></div>
+    {% if perms.financeiro.change_recebimento %}
+    <div class="campo"><label for="ciclo-data">Data do pagamento</label><input id="ciclo-data" type="date" name="data" value="{{ hoje|date:'Y-m-d' }}" max="{{ hoje|date:'Y-m-d' }}"></div>
+    <div class="campo"><label for="ciclo-valor">Valor (R$)</label><input id="ciclo-valor" type="number" name="valor" step="0.01" min="0.01" inputmode="decimal" data-ciclo-valor></div>
+    {% endif %}
+    <div class="acoes"><button type="submit" class="btn" data-ciclo-enviar>Confirmar pagamento</button><button type="button" class="btn btn--secundario" data-fechar-dialogo>Cancelar</button></div>
+  </form>
+</dialog>
+
+{% endif %}
+
+{% if usa_concluir and perms.atendimentos.change_atendimento %}
+<dialog class="dialogo" id="dialogo-ciclo-concluir" aria-labelledby="dialogo-ciclo-concluir-titulo">
+  <div class="dialogo__cabecalho"><h2 id="dialogo-ciclo-concluir-titulo">Marcar como concluído</h2>
+    <button type="button" class="btn btn--fantasma btn--pequeno" data-fechar-dialogo aria-label="Fechar">{% include "partials/icone.html" with nome="x" %}</button></div>
+  <p class="campo__ajuda"><strong data-ciclo-quem></strong>. Concluir não registra pagamento: se o cliente ainda não pagou, ele aparece em Devedores.</p>
+  <form method="post" action="" data-ciclo-form>
+    {% csrf_token %}<input type="hidden" name="voltar" value="{{ request.get_full_path }}">
+    <div class="campo"><label for="ciclo-data-conclusao">Data da conclusão</label><input id="ciclo-data-conclusao" type="date" name="data_conclusao" value="{{ hoje|date:'Y-m-d' }}" max="{{ hoje|date:'Y-m-d' }}"></div>
+    <div class="acoes"><button type="submit" class="btn" data-ciclo-enviar>Concluir</button><button type="button" class="btn btn--secundario" data-fechar-dialogo>Cancelar</button></div>
+  </form>
+</dialog>
+
+{% endif %}
+
+{% if perms.financeiro.estornar_recebimento %}
+<dialog class="dialogo" id="dialogo-ciclo-desfazer" aria-labelledby="dialogo-ciclo-desfazer-titulo">
+  <div class="dialogo__cabecalho"><h2 id="dialogo-ciclo-desfazer-titulo">Desfazer pagamento</h2>
+    <button type="button" class="btn btn--fantasma btn--pequeno" data-fechar-dialogo aria-label="Fechar">{% include "partials/icone.html" with nome="x" %}</button></div>
+  <p class="campo__ajuda"><strong data-ciclo-quem></strong>. O recebimento será estornado (continua registrado no Financeiro e no histórico) e o serviço volta a ficar "A Receber". Não é possível em mês fechado.</p>
+  <form method="post" action="" data-ciclo-form>
+    {% csrf_token %}<input type="hidden" name="voltar" value="{{ request.get_full_path }}">
+    <div class="campo"><label for="ciclo-motivo">Motivo</label><input id="ciclo-motivo" type="text" name="motivo" maxlength="200" required></div>
+    <div class="acoes"><button type="submit" class="btn btn--perigo" data-ciclo-enviar>Desfazer pagamento</button><button type="button" class="btn btn--secundario" data-fechar-dialogo>Cancelar</button></div>
+  </form>
+</dialog>
+
+{% endif %}
+
+{% if usa_concluir and perms.atendimentos.reabrir %}
+<dialog class="dialogo" id="dialogo-ciclo-reabrir" aria-labelledby="dialogo-ciclo-reabrir-titulo">
+  <div class="dialogo__cabecalho"><h2 id="dialogo-ciclo-reabrir-titulo">Reabrir serviço</h2>
+    <button type="button" class="btn btn--fantasma btn--pequeno" data-fechar-dialogo aria-label="Fechar">{% include "partials/icone.html" with nome="x" %}</button></div>
+  <p class="campo__ajuda"><strong data-ciclo-quem></strong>. O serviço volta para "Em andamento". Se já foi pago, o pagamento continua: desfaça-o à parte, se for o caso.</p>
+  <form method="post" action="" data-ciclo-form>
+    {% csrf_token %}<input type="hidden" name="voltar" value="{{ request.get_full_path }}">
+    <div class="acoes"><button type="submit" class="btn" data-ciclo-enviar>Reabrir</button><button type="button" class="btn btn--secundario" data-fechar-dialogo>Cancelar</button></div>
+  </form>
+</dialog>
+{% endif %}

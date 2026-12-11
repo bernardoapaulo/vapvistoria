@@ -61,7 +61,7 @@ def registrar(modulo, *, cliente, placa, data, servico, valor, pago, forma, data
     veiculo = _veiculo(placa, cliente, marca, modelo)
     atendimento = Atendimento.objects.create(
         cliente=cliente, tipo_servico=servico, veiculo=veiculo, data_atendimento=data, valor_cobrado=valor,
-        desconto=ZERO, status=Atendimento.Status.CONCLUIDO, observacoes=(observacoes or "").strip(),
+        desconto=ZERO, status=Atendimento.Status.CONCLUIDO, data_conclusao=data, observacoes=(observacoes or "").strip(),
         previsao_pagamento=None if pago else previsao, registrado_por=usuario)
     historico.registrar_criacao(atendimento, usuario)
     if pago:

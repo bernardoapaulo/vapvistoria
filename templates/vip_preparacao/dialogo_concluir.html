@@ -2,38 +2,25 @@
 {% load l10n %}
 <dialog class="dialogo" id="dialogo-concluir" aria-labelledby="dialogo-concluir-titulo">
   <div class="dialogo__cabecalho">
-    <h2 id="dialogo-concluir-titulo">Concluir e lançar recebimento</h2>
+    <h2 id="dialogo-concluir-titulo">Marcar como concluído</h2>
     <button type="button" class="btn btn--fantasma btn--pequeno" data-fechar-dialogo aria-label="Fechar">{% include "partials/icone.html" with nome="x" %}</button>
   </div>
-  <p class="campo__ajuda">Veículo <strong data-concluir-placa></strong>. Ao confirmar, os serviços são concluídos e o pagamento é registrado (um recebimento por serviço, somando o total).</p>
+  <p class="campo__ajuda">Veículo <strong data-concluir-placa></strong>. Ao confirmar, os serviços são concluídos. O pagamento é separado (botão “Marcar como pago”): se o cliente ainda não pagou, ele aparece em Devedores.</p>
   <ul class="itens-resumo" data-concluir-itens></ul>
   <form method="post" action="" data-concluir-form>
     {% csrf_token %}
     <div class="campo">
-      <label for="concluir-valor">Valor total recebido (R$)</label>
+      <label for="concluir-valor">Valor total (R$)</label>
       <input id="concluir-valor" type="number" name="valor" step="0.01" min="0" inputmode="decimal" {% if not pode_alterar_valor %}readonly aria-describedby="concluir-valor-ajuda"{% endif %}>
       {% if not pode_alterar_valor %}<div class="campo__ajuda" id="concluir-valor-ajuda">Só o Administrador altera o valor total.</div>{% endif %}
     </div>
-    <fieldset class="campo">
-      <legend>Pagamento</legend>
-      <label><input type="radio" name="pagamento" value="recebido" checked data-pagamento-opcao> Recebido agora</label>
-      <label><input type="radio" name="pagamento" value="a_receber" data-pagamento-opcao> A Receber (o cliente paga depois)</label>
-    </fieldset>
-    <div data-pagamento-recebido>
+    <input type="hidden" name="pagamento" value="a_receber">
     <div class="campo">
-      <label for="concluir-forma">Forma de pagamento</label>
-      <select id="concluir-forma" name="forma">
-        <option value="">Selecione...</option>
-        {% for valor, rotulo in formas %}<option value="{{ valor }}">{{ rotulo }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="campo">
-      <label for="concluir-data">Data do recebimento</label>
+      <label for="concluir-data">Data da conclusão</label>
       <input id="concluir-data" type="date" name="data" value="{{ hoje|date:'Y-m-d' }}" max="{{ hoje|date:'Y-m-d' }}">
     </div>
-    </div>
     <div class="acoes">
-      <button type="submit" class="btn">Concluir e lançar</button>
+      <button type="submit" class="btn">Concluir</button>
       <button type="button" class="btn btn--secundario" data-fechar-dialogo>Cancelar</button>
     </div>
   </form>

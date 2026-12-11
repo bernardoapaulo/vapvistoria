@@ -1,5 +1,6 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.shortcuts import redirect
+from django.utils import timezone
 from django.views.generic import TemplateView
 
 from .acesso import pagina_inicial
@@ -10,6 +11,7 @@ from atendimentos.models import Atendimento
 from cadastros.models import Aluno, Cliente, Veiculo
 from dashboard.inicio import caixas_da_pagina_inicial
 from dashboard.services import resumo_do_mes
+from financeiro.models import FormaPagamento
 from financeiro.services import resumo_do_mes as resumo_financeiro_do_mes
 from servicos.models import TipoServico
 
@@ -38,6 +40,7 @@ class InicioView(LoginRequiredMixin, TemplateView):
             ctx["resumo_financeiro"] = resumo_financeiro_do_mes()
         # As 4 caixas (Devedores, A Receber, Agendados, A Realizar): só entra o que o perfil pode ver (dashboard/inicio.py)
         ctx["caixas"] = caixas_da_pagina_inicial(self.request.user)
+        ctx["formas"], ctx["hoje"] = FormaPagamento.choices, timezone.localdate()
         if self.request.user.has_perm("agenda.view_agendamento"):
             ctx["agenda_hoje"] = Agendamento.objects.com_detalhes().hoje()
             ctx["total_pendencias"] = contar_pendencias()

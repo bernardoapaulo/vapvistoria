@@ -248,13 +248,14 @@ def concluir(registro, total, forma, data_recebimento, usuario, pode_alterar_val
             antes = historico_atendimento.estado(a)
             a.status, a.valor_cobrado, a.desconto, a.data_atendimento = (
                 Atendimento.Status.CONCLUIDO, item.valor, ZERO, data_atendimento)
+            a.data_conclusao = data_atendimento
             a.previsao_pagamento = r.previsao_pagamento if a_receber else None
             a.save()
             historico_atendimento.registrar_mudancas(a, antes, usuario)
         else:
             a = Atendimento.objects.create(
                 cliente=r.cliente, tipo_servico=item.servico, veiculo=veiculo, data_atendimento=data_atendimento,
-                valor_cobrado=item.valor, desconto=ZERO, status=Atendimento.Status.CONCLUIDO,
+                valor_cobrado=item.valor, desconto=ZERO, status=Atendimento.Status.CONCLUIDO, data_conclusao=data_atendimento,
                 previsao_pagamento=r.previsao_pagamento if a_receber else None,
                 observacoes=f"Gerado pelo registro VIP/Preparação #{r.pk}.", registrado_por=usuario)
             historico_atendimento.registrar_criacao(a, usuario)

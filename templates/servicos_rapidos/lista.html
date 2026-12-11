@@ -18,6 +18,12 @@
           <option value="pago" {% if f.pagamento == "pago" %}selected{% endif %}>Pago</option>
           <option value="a_receber" {% if f.pagamento == "a_receber" %}selected{% endif %}>A Receber</option>
         </select></div>
+      <div class="campo"><label for="f-situacao">Situação</label>
+        <select id="f-situacao" name="situacao">
+          <option value="">Todas</option>
+          <option value="concluido" {% if f.situacao == "concluido" %}selected{% endif %}>Concluído</option>
+          <option value="andamento" {% if f.situacao == "andamento" %}selected{% endif %}>Em andamento</option>
+        </select></div>
       <div class="campo"><label for="f-cliente">Cliente</label>
         <select id="f-cliente" name="cliente"><option value="">Todos</option>
           {% for c in clientes %}<option value="{{ c.pk }}" {% if c.pk|stringformat:"s" == f.cliente %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}
@@ -34,7 +40,7 @@
   <div class="cartao tabela-wrap">
     {% if object_list %}
     <table class="responsiva">
-      <thead><tr><th>Data</th><th>Placa</th><th>Marca / Modelo</th><th>Cliente</th><th>Serviço</th><th class="numero">Valor</th><th>Pagamento</th><th>Previsão</th><th></th></tr></thead>
+      <thead><tr><th>Data</th><th>Placa</th><th>Marca / Modelo</th><th>Cliente</th><th>Serviço</th><th class="numero">Valor</th><th>Situação</th><th>Pagamento</th><th>Previsão</th><th></th></tr></thead>
       <tbody>
         {% for a in object_list %}
         <tr>
@@ -44,11 +50,13 @@
           <td data-rotulo="Cliente"><strong>{{ a.pessoa_nome }}</strong></td>
           <td data-rotulo="Serviço">{{ a.tipo_servico.nome }}</td>
           <td data-rotulo="Valor" class="numero">{{ a.valor_final|moeda }}</td>
+          <td data-rotulo="Situação">{% include "partials/etiquetas_atendimento.html" %}</td>
           <td data-rotulo="Pagamento">{% if a.saldo > 0 %}<span class="etiqueta etiqueta--pagto-{{ a.situacao_pagamento }}">{% if a.situacao_pagamento == "parcial" %}Parcial: falta {{ a.saldo|moeda }}{% else %}A Receber{% endif %}</span>{% else %}<span class="etiqueta etiqueta--pagto-pago">Pago</span>{% endif %}</td>
           <td data-rotulo="Previsão">{% if a.saldo > 0 %}{{ a.previsao_pagamento|date:"d/m/Y"|default:"—" }}{% else %}—{% endif %}</td>
           <td><div class="acoes acoes--linha">
+            {% with slug=modulo.slug %}{% url slug|add:'_concluir' a.pk as u_concluir %}{% url slug|add:'_pagar' a.pk as u_pagar %}{% url slug|add:'_desfazer_pagamento' a.pk as u_desfazer %}{% url slug|add:'_reabrir_servico' a.pk as u_reabrir %}
+            {% include "partials/ciclo_acoes.html" with concluido=a.status_concluido pago=a.pago quem=a.veiculo.placa saldo=a.saldo url_concluir=u_concluir url_pagar=u_pagar url_desfazer=u_desfazer url_reabrir=u_reabrir pode_concluir=perms.atendimentos.change_atendimento pode_pagar=perms.financeiro.add_recebimento pode_desfazer=perms.financeiro.estornar_recebimento pode_reabrir=perms.atendimentos.reabrir %}{% endwith %}
             {% if pode_receber and a.saldo > 0 %}
-              <button type="button" class="btn btn--pequeno" data-receber data-url="{% url modulo.slug|add:'_receber' a.pk %}" data-saldo="{{ a.saldo|stringformat:'.2f' }}" data-quem="{{ a.pessoa_nome }} · {{ a.veiculo.placa }}">Registrar recebimento</button>
               <button type="button" class="btn btn--secundario btn--pequeno" data-receber-tudo data-url="{% url modulo.slug|add:'_receber_tudo' a.cliente_id %}" data-quem="{{ a.pessoa_nome }}">Receber tudo deste cliente</button>
             {% endif %}
             <a class="btn btn--secundario btn--pequeno" href="{{ a.get_absolute_url }}">Ver</a>
@@ -64,8 +72,10 @@
   {% include "partials/paginacao.html" %}
 
   {% if pode_receber %}{% include "servicos_rapidos/dialogos_receber.html" %}{% endif %}
+  {% include "partials/ciclo_dialogos.html" with formas=formas hoje=hoje usa_concluir=True %}
 {% endblock %}
 {% block scripts %}
   <script src="{% static 'js/vip_comum.js' %}"></script>
   <script src="{% static 'js/servicos_rapidos.js' %}"></script>
+  <script src="{% static 'js/ciclo.js' %}"></script>
 {% endblock %}

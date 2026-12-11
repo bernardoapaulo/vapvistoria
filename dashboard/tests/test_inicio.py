@@ -102,7 +102,8 @@ class PaginaDeDevedoresTest(BaseDevedoresTest):
         self.assertContains(r, "Maria Teste")
         self.assertContains(r, "Atrasado")
         self.assertContains(r, "R$ 123,00")
-        self.assertContains(r, "Registrar recebimento")
+        self.assertContains(r, "Receber tudo deste cliente")
+        self.assertContains(r, "concluído em")
         self.assertContains(self.client.get(reverse("devedores"), {"q": "zzz"}), "Nenhum cliente devendo")
         self.assertContains(self.client.get(reverse("devedores"), {"atrasados": "on"}), "Maria Teste")
 
@@ -120,15 +121,15 @@ class CaixasDaPaginaInicialTest(BaseDevedoresTest):
         self.assertContains(r, "Devedores")
         self.assertContains(r, "R$ 200,00")
         self.assertContains(r, "A Receber")
-        self.assertContains(r, "R$ 250,00")                                 # a receber = concluído + em andamento
+        self.assertContains(r, "Marcar como pago")                          # botão do ciclo na caixa de devedores
         self.assertContains(r, "Agendados")
         self.assertContains(r, "A Realizar")
         c = r.context["caixas"]
-        self.assertEqual((c["a_receber"]["quantidade"], c["a_realizar"]["total"]), (2, 1))
+        self.assertEqual((c["a_receber"]["quantidade"], c["a_realizar"]["total"]), (1, 1))
 
-    def test_a_receber_inclui_o_que_ainda_nao_foi_realizado_mas_devedores_nao(self):
+    def test_a_receber_so_conta_o_concluido_e_o_que_esta_em_andamento_e_a_realizar(self):
         self.criar(valor_cobrado=D("80.00"), status="em_andamento")
-        self.assertEqual(inicio.a_receber()["total"], D("80.00"))
+        self.assertEqual(inicio.a_receber()["total"], D("0.00"))
         self.assertEqual(inicio.resumo_devedores()["quantidade_clientes"], 0)
 
     def test_agendados_hoje_e_proximos_sete_dias(self):
@@ -147,7 +148,7 @@ class CaixasDaPaginaInicialTest(BaseDevedoresTest):
                                    ano=2021, data_preparacao=self.hoje, criado_por=self.admin, alterado_por=self.admin)
         from regravacoes.models import RegistroRegravacao
         RegistroRegravacao.objects.create(cliente=self.cliente, placa="REG1A23", servico_chassi=True)
-        self.assertEqual(inicio.a_realizar(), {"total": 3, "atendimentos": 1, "vip": 1, "regravacoes": 1})
+        self.assertEqual(inicio.a_realizar(), {"total": 3, "atendimentos": 1, "vip": 1, "regravacoes": 1, "pre_pago": None})
 
     def test_funcionario_nao_recebe_devedores_nem_valores(self):
         self.concluido(valor="777.00", data=self.mes_passado)

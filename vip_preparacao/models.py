@@ -134,6 +134,22 @@ class RegistroVip(Auditavel):
         return self.status == self.Status.CONCLUIDO
 
     @property
+    def pago(self):
+        """Concluído e com todos os serviços (atendimentos) pagos. Use prefetch_related("itens__atendimento")."""
+        itens = self.lista_itens
+        return self.concluido and bool(itens) and all(i.atendimento_id and i.atendimento.pago for i in itens)
+
+    @property
+    def pagamento_texto(self):
+        if not self.concluido:
+            return "A Receber"
+        return "Pago" if self.pago else "A Receber"
+
+    @property
+    def valor_em_aberto(self):
+        return sum((i.atendimento.valor_em_aberto for i in self.lista_itens if i.atendimento_id), Decimal("0.00"))
+
+    @property
     def lista_itens(self):
         """Itens já carregados (use prefetch_related("itens__servico") nas listagens)."""
         return list(self.itens.all())

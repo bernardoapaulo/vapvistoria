@@ -103,7 +103,7 @@ class BaseVipTest(BaseAtendimentoTest):
 
     def concluir(self, registro, usuario=None, **extra):
         self.client.force_login(usuario or self.admin)
-        dados = {"valor": str(registro.valor), "forma": "pix", "data": date.today().isoformat()}
+        dados = {"valor": str(registro.valor), "pagamento": "recebido", "forma": "pix", "data": date.today().isoformat()}
         dados.update(extra)
         return self.client.post(reverse("vip_concluir", args=[registro.pk]), dados, follow=True)
 

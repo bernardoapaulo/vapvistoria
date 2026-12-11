@@ -8,6 +8,8 @@
       {% if pode_concluir %}
         <button type="button" class="btn" data-concluir data-url="{% url 'vip_concluir' object.pk %}" data-placa="{{ object.placa }}" data-valor="{{ object.valor|unlocalize }}" data-itens="{{ object.itens_json }}">Marcar como concluído</button>
       {% endif %}
+      {% if object.concluido %}{% url 'vip_pagar' object.pk as u_pagar %}{% url 'vip_desfazer_pagamento' object.pk as u_desfazer %}
+        {% include "partials/ciclo_acoes.html" with concluido=True pago=object.pago quem=object.placa saldo=object.valor_em_aberto url_pagar=u_pagar url_desfazer=u_desfazer pode_pagar=perms.financeiro.add_recebimento pode_desfazer=perms.financeiro.estornar_recebimento %}{% endif %}
       {% if pode_reabrir %}
         <form method="post" action="{% url 'vip_reabrir' object.pk %}" data-confirmar="Reabrir este registro? O recebimento lançado no Financeiro será estornado (fica registrado no histórico) e o atendimento voltará para Em andamento.">
           {% csrf_token %}
@@ -37,7 +39,7 @@
       <div><dt>Valor total</dt><dd><strong>{{ object.valor|moeda }}</strong></dd></div>
       <div><dt>Previsão de pagamento</dt><dd>{{ object.previsao_pagamento|date:"d/m/Y"|default:"—" }}</dd></div>
       <div><dt>Nota fiscal</dt><dd>{{ object.nota_fiscal|default:"—" }}</dd></div>
-      <div><dt>Status</dt><dd><span class="etiqueta {% if object.concluido %}etiqueta--ativo{% endif %}">{{ object.get_status_display }}</span></dd></div>
+      <div><dt>Status</dt><dd>{% include "partials/ciclo_etiquetas.html" with situacao=object.get_status_display concluido=object.concluido pago=object.pago pagamento=object.pagamento_texto %}</dd></div>
       {% if object.concluido %}
         <div><dt>Concluído por</dt><dd>{{ object.concluido_por.get_username|default:"—" }} em {{ object.concluido_em|date:"d/m/Y H:i" }}</dd></div>
       {% endif %}
@@ -110,6 +112,7 @@
   </div>
 
   {% if pode_concluir %}{% include "vip_preparacao/dialogo_concluir.html" %}{% endif %}
+  {% include "partials/ciclo_dialogos.html" with formas=formas hoje=hoje %}
 
   {# Ampliação das fotos: setas e Esc pelo teclado #}
   <dialog class="dialogo dialogo--larga" id="lightbox" aria-labelledby="lightbox-titulo">
@@ -128,4 +131,5 @@
 {% block scripts %}
   <script src="{% static 'js/vip_comum.js' %}"></script>
   <script src="{% static 'js/vip_galeria.js' %}"></script>
+  <script src="{% static 'js/ciclo.js' %}"></script>
 {% endblock %}

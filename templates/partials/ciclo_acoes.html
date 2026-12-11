@@ -1,0 +1,13 @@
+{# Botões do ciclo do serviço. Uso: include com concluido, pago, quem, saldo, url_concluir, url_pagar, url_desfazer, url_reabrir, pode_concluir, pode_pagar, pode_desfazer, pode_reabrir. Quem abre os pop-ups é static/js/ciclo.js #}
+<div class="acoes acoes--ciclo">
+  {% if not concluido and pode_concluir and url_concluir %}<button type="button" class="btn btn--pequeno" data-ciclo="concluir" data-url="{{ url_concluir }}" data-quem="{{ quem }}">Marcar como concluído</button>{% endif %}
+  {% if not pago and pode_pagar and url_pagar %}<button type="button" class="btn btn--pequeno{% if not concluido %} btn--secundario{% endif %}" data-ciclo="pagar" data-url="{{ url_pagar }}" data-quem="{{ quem }}" data-saldo="{{ saldo|stringformat:'.2f' }}">Marcar como pago</button>{% endif %}
+  {% if pago and pode_desfazer and url_desfazer or concluido and pode_reabrir and url_reabrir %}
+  <details class="mais-acoes"><summary class="btn btn--secundario btn--pequeno">Mais ações</summary>
+    <div class="acoes acoes--ciclo">
+      {% if pago and pode_desfazer and url_desfazer %}<button type="button" class="btn btn--secundario btn--pequeno" data-ciclo="desfazer" data-url="{{ url_desfazer }}" data-quem="{{ quem }}">Desfazer pagamento</button>{% endif %}
+      {% if concluido and pode_reabrir and url_reabrir %}<button type="button" class="btn btn--secundario btn--pequeno" data-ciclo="reabrir" data-url="{{ url_reabrir }}" data-quem="{{ quem }}">Reabrir</button>{% endif %}
+    </div>
+  </details>
+  {% endif %}
+</div>

@@ -6,6 +6,8 @@ views com login e permissão; nada fica em pasta pública.
 from decimal import Decimal
 
 from django.conf import settings
+import logging
+
 from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.core.exceptions import ValidationError
@@ -18,6 +20,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
+from atendimentos import views_ciclo as ciclo_views
 from cadastros.models import Cliente, Veiculo
 from cadastros.validators import normalizar_placa
 from financeiro.models import FormaPagamento
@@ -33,6 +36,7 @@ from .models import (
     AnexoRegravacao, ConfiguracaoEmpresa, DocumentoEmitido, Parceiro, RegistroRegravacao, Tecnico,
 )
 
+logger = logging.getLogger("vap")
 APP = "regravacoes"
 Status = RegistroRegravacao.Status
 Situacao = RegistroRegravacao.Situacao
@@ -169,6 +173,15 @@ class _Formulario:
         except ValidationError as e:
             messages.error(self.request, _erro(e))
             return self.form_invalid(form)
+        except Exception:
+            # Falha inesperada (ex.: o armazenamento dos anexos não respondeu). A transação já foi desfeita: nada ficou
+            # salvo pela metade. O erro vai para o log (sem dados pessoais) e o usuário mantém o que digitou.
+            logger.exception("Falha ao salvar regravação (usuário %s, anexos novos: %s)", self.request.user.pk,
+                             len(getattr(form, "anexos_novos", {})))
+            messages.error(self.request, "Não foi possível salvar: houve uma falha ao gravar no sistema"
+                                         + (" (provavelmente ao enviar os anexos)" if getattr(form, "anexos_novos", None) else "")
+                                         + ". Nada foi salvo. Tente de novo; se repetir, avise o administrador.")
+            return self.render_to_response(self.get_context_data(form=form))
         self.object = r
         messages.success(self.request, self.mensagem_sucesso)
         if r.lancado_em and (timezone.now() - r.lancado_em).total_seconds() < 5:
@@ -619,3 +632,23 @@ class Empresa(PermissionRequiredMixin, View):
                 setattr(cfg, campo, servico)
         cfg.save()
         messages.success(request, f"{criados} tipo(s) de serviço criado(s) e associado(s). Ajuste o valor padrão em Serviços, se quiser.")
+
+
+# ---------- Pagar / desfazer pagamento (a regra comum está em atendimentos/ciclo.py) ----------
+class _DaRegravacao:
+    def atendimentos_do_registro(self, request, pk):
+        return get_object_or_404(RegistroRegravacao, pk=pk)
+
+    def url_padrao(self, pk):
+        return reverse("regravacao_detalhe", args=[pk])
+
+
+class RegravacaoPagar(_DaRegravacao, ciclo_views.Pagar):
+    def pagar(self, request, pk, registro, forma, data, valor):
+        regras.pagar(registro, forma, data, request.user, valor)
+        return 1, registro.valor or Decimal("0.00")
+
+
+class RegravacaoDesfazerPagamento(_DaRegravacao, ciclo_views.DesfazerPagamento):
+    def desfazer(self, request, pk, registro, motivo):
+        regras.desfazer_pagamento(registro, motivo, request.user)

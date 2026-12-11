@@ -132,7 +132,7 @@ class LiberadoParaOFuncionarioTest(BaseRegravacaoTest):
         detalhe = self.client.get(r.get_absolute_url()).content.decode()
         self.assertNotIn("Reabrir", detalhe)
         self.assertNotIn("Excluir", detalhe)
-        self.assertIn("Concluir", self.client.get(self.registro(placa="OUT1A23").get_absolute_url()).content.decode())
+        self.assertIn("Marcar como concluído", self.client.get(self.registro(placa="OUT1A23").get_absolute_url()).content.decode())
 
     def test_funcionario_nao_baixa_documento_de_outro_modulo_oculto_mas_baixa_o_deste(self):
         r = self.completa()

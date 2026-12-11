@@ -7,7 +7,7 @@
 
   <form method="post" enctype="multipart/form-data" class="cartao" novalidate>
     {% csrf_token %}
-    {% if form.non_field_errors %}<div class="erro-geral" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    {% include "partials/resumo_erros.html" %}
     <h2 class="secao-form">Dados da empresa</h2>
     <div class="grade-campos">
       {% include "vip_preparacao/campo.html" with campo=form.razao_social %}
