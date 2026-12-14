@@ -135,7 +135,7 @@ def lancar(registro, usuario):
     chega depois, esta mesma função só acrescenta o recebimento (nunca um segundo atendimento).
     Devolve True se mudou algo no Financeiro agora (False: nada a fazer).
     """
-    r = RegistroRegravacao.objects.select_for_update().select_related("cliente", "tecnico").get(pk=registro.pk)
+    r = RegistroRegravacao.objects.select_for_update(of=("self",)).select_related("cliente", "tecnico").get(pk=registro.pk)
     if r.cancelada or r.status != RegistroRegravacao.Status.CONCLUIDA:
         return False
     recebido = r.recebimento_situacao == Situacao.RECEBIDO
@@ -234,7 +234,7 @@ def registrar_andamento(registro, usuario, data_concluida=None, tecnico=None, si
     Ação "Concluir / receber": grava a data do serviço, o técnico e o recebimento e lança no Financeiro se for o caso.
     Campos em branco não apagam o que já existe.
     """
-    r = RegistroRegravacao.objects.select_for_update().select_related("parceiro", "tecnico").get(pk=registro.pk)
+    r = RegistroRegravacao.objects.select_for_update(of=("self",)).select_related("parceiro", "tecnico").get(pk=registro.pk)
     if r.cancelada:
         raise ValidationError("Regravação cancelada não pode ser concluída.")
     antes = estado(r)

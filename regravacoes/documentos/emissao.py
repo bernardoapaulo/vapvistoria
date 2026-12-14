@@ -112,7 +112,7 @@ def proximo_numero(tipo, ano):
 @transaction.atomic
 def emitir(registro, tipo, usuario):
     """Devolve (documento, emitido_agora). Se nada mudou desde a última emissão, devolve a mesma cópia (False)."""
-    r = (RegistroRegravacao.objects.select_for_update().select_related("cliente", "tecnico", "parceiro")
+    r = (RegistroRegravacao.objects.select_for_update(of=("self",)).select_related("cliente", "tecnico", "parceiro")
          .get(pk=registro.pk))
     cfg = ConfiguracaoEmpresa.obter()
     faltam = exigencias(r, tipo, cfg)
