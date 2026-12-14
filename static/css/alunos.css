@@ -34,6 +34,7 @@
 .etiqueta--sit-aprovado { background: var(--cor-status-concluido-fundo); color: var(--cor-status-concluido); }
 .etiqueta--sit-reprovado { background: var(--cor-atraso-fundo); color: var(--cor-atraso); }
 .etiqueta--sit-ausente { background: var(--cor-status-em_andamento-fundo); color: var(--cor-status-em_andamento); }
+.etiqueta--sit-interessado { background: var(--cor-status-solicitado-fundo); color: var(--cor-status-solicitado); border: 1px dashed currentColor; }
 .etiqueta--sit-cancelado { background: var(--cor-status-cancelado-fundo); color: var(--cor-status-cancelado); text-decoration: line-through; }
 
 /* Emissão das listas em PDF da turma */

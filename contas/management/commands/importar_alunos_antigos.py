@@ -25,6 +25,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 
 from cadastros.importacao.leitura import cpf_valido
+from cadastros import catalogo_cursos as catalogo
 from cadastros.models import Aluno, Origem, Turma
 
 NAO = {"nao", "não", "n", "0", "false", "excluir"}
@@ -117,19 +118,22 @@ class Command(BaseCommand):
         status = self._status(inicio, fim, hoje)
         aproximada = "conferir" in _txt(t.get("origem_das_datas", "")).lower()
         modalidade = _txt(t["modalidade"])
+        carga = _txt(t.get("carga_horaria", ""))
+        carga = int(carga) if carga.isdigit() else None
+        # o curso é do aluno; sem modalidade clara, fica "sem curso" para ser completado
+        nome_curso = {"Formação": catalogo.FORMACAO, "Reciclagem": catalogo.RECICLAGEM}.get(modalidade)
+        curso = catalogo.obter_curso(nome_curso) if nome_curso else None
         turma = Turma.objects.filter(nome=nome).first()
         if turma:
             stats["turmas já existentes"] += 1
         else:
-            carga = _txt(t.get("carga_horaria", ""))
             turma = Turma.objects.create(
-                nome=nome, curso_outro=f"{modalidade} em Vistoria Veicular" if modalidade in ("Formação", "Reciclagem") else "Vistoria Veicular",
-                data_inicio=inicio, data_termino=fim, datas_aproximadas=aproximada, carga_horaria=int(carga) if carga.isdigit() else None,
+                nome=nome, data_inicio=inicio, data_termino=fim, datas_aproximadas=aproximada,
                 status=status, origem=Origem.IMPORTADO, importado_em=hoje,
                 observacoes="Turma antiga importada da pasta de arquivos (" + _txt(t.get("pasta_turma", "")) + ").")
             stats["turmas criadas"] += 1
         for a in linhas:
-            self._aluno(a, turma, principal, stats, pendencias, hoje)
+            self._aluno(a, turma, principal, stats, pendencias, hoje, curso, carga)
 
     @staticmethod
     def _status(inicio, fim, hoje):
@@ -139,7 +143,7 @@ class Command(BaseCommand):
             return Turma.Status.EM_ANDAMENTO
         return Turma.Status.PLANEJADA
 
-    def _aluno(self, a, turma, principal, stats, pendencias, hoje):
+    def _aluno(self, a, turma, principal, stats, pendencias, hoje, curso=None, carga=None):
         linha = int(a["linha"])
         cpf = cpf_valido(_txt(a["cpf"]))
         if cpf and principal[cpf]["linha"] != linha:
@@ -163,7 +167,7 @@ class Command(BaseCommand):
         aluno = Aluno(
             nome=nome, cpf=cpf or None, data_nascimento=_data(a["data_nascimento"]), celular=_txt(a["celular"]), email=_txt(a["email"]),
             endereco=_txt(a["rua"]), numero=_txt(a["numero"]), bairro=_txt(a["bairro"]), cidade=_txt(a["cidade"]), cep=_txt(a["cep"]),
-            turma=turma, observacoes=observacoes, origem=Origem.IMPORTADO, importado_em=hoje)
+            turma=turma, curso=curso, carga_horaria=carga or (curso.carga_horaria if curso else None), observacoes=observacoes, origem=Origem.IMPORTADO, importado_em=hoje)
         aluno.clean()                  # só padroniza (CPF, CEP, cidade, bairro); campos em branco continuam em branco
         aluno.save()
         stats["alunos criados"] += 1

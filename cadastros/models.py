@@ -153,6 +153,7 @@ class Aluno(models.Model):
         REPROVADO = "reprovado", "Reprovado"
         AUSENTE = "ausente", "Ausente"
         CANCELADO = "cancelado", "Cancelado"
+        INTERESSADO = "interessado", "Interessado"      # ainda não confirmado: fora das listas e sem certificado
 
     class Sexo(models.TextChoices):
         FEMININO = "F", "Feminino"
@@ -177,7 +178,12 @@ class Aluno(models.Model):
     identidade = models.CharField("identidade (RG)", max_length=30, blank=True, help_text="Número do RG, como está no documento.")
     identidade_orgao = models.CharField("órgão emissor/UF", max_length=20, blank=True, help_text="Ex.: SSP/ES.")
     empresa = models.CharField("empresa em que trabalha", max_length=120, blank=True)
-    situacao = models.CharField("situação na turma", max_length=10, choices=Situacao.choices, default="inscrito")
+    # O curso é do aluno (a turma pode misturar cursos). Obrigatório no formulário; vazio só em cadastros antigos.
+    curso = models.ForeignKey(
+        "servicos.TipoServico", verbose_name="curso", null=True, blank=True, on_delete=models.PROTECT,
+        related_name="alunos_do_curso", limit_choices_to={"categoria": "capacitacao"})
+    carga_horaria = models.PositiveSmallIntegerField("carga horária (horas)", null=True, blank=True)
+    situacao = models.CharField("situação na turma", max_length=12, choices=Situacao.choices, default="inscrito")
     email = models.EmailField("e-mail", blank=True)
     data_nascimento = models.DateField("data de nascimento", null=True)
     sexo = models.CharField("sexo", max_length=1, choices=Sexo.choices, default="")
@@ -451,3 +457,25 @@ class Veiculo(models.Model):
     def save(self, *args, **kwargs):
         self.placa = normalizar_placa(self.placa)
         super().save(*args, **kwargs)
+
+
+class CertificadoEmitido(models.Model):
+    """Registro de cada certificado gerado pelo sistema: aluno, número (por ano), quem e quando. O PDF não é guardado."""
+    aluno = models.ForeignKey(Aluno, on_delete=models.CASCADE, related_name="certificados_emitidos")
+    ano = models.PositiveSmallIntegerField("ano")
+    sequencia = models.PositiveIntegerField("número sequencial")
+    data_certificado = models.DateField("data impressa no certificado")
+    com_numero = models.BooleanField("número impresso", default=True)
+    com_verso = models.BooleanField("com conteúdo programático", default=False)
+    emitido_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    emitido_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "certificado emitido"
+        verbose_name_plural = "certificados emitidos"
+        ordering = ["-emitido_em", "-id"]
+
+    @property
+    def numero(self):
+        return f"{self.ano}/{self.sequencia:04d}"

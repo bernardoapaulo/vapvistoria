@@ -5,7 +5,7 @@ from django.utils.html import format_html
 
 from servicos.models import TipoServico
 
-from . import certificados, comprovantes, cursos
+from . import certificados, comprovantes
 from .models import Aluno, Cliente, Turma, Veiculo
 
 
@@ -30,7 +30,7 @@ class AlunoForm(forms.ModelForm):
     class Meta:
         model = Aluno
         fields = (
-            ["nome", "cpf", "identidade", "identidade_orgao", "empresa", "situacao", "email", "data_nascimento", "sexo", "celular", "endereco", "numero",
+            ["nome", "cpf", "identidade", "identidade_orgao", "empresa", "curso", "carga_horaria", "situacao", "email", "data_nascimento", "sexo", "celular", "endereco", "numero",
              "bairro", "cidade", "cep", "turma", "observacoes", "data_cadastro"]
             + [campo for campo, _ in Aluno.DOCUMENTOS]
         )
@@ -51,6 +51,7 @@ class AlunoForm(forms.ModelForm):
             "endereco": {"required": "Informe a rua/logradouro."},
             "cep": {"required": "Informe o CEP."},
             "turma": {"required": "Selecione a turma do aluno."},
+            "curso": {"required": "Selecione o curso do aluno."},
         }
 
     def __init__(self, *args, **kwargs):
@@ -59,8 +60,17 @@ class AlunoForm(forms.ModelForm):
         atual = self.instance.turma_id if self.instance.pk else None
         self.fields["turma"].queryset = Turma.objects.filter(Q(provisoria=False) | Q(pk=atual)).order_by("-data_inicio", "nome")
         self.fields["turma"].empty_label = "Selecione a turma"
+        cursos_qs = TipoServico.objects.filter(categoria="capacitacao").filter(
+            Q(ativo=True) | Q(pk=self.instance.curso_id)).order_by("nome")
+        self.fields["curso"].queryset = cursos_qs
+        self.fields["curso"].required = True
+        self.fields["curso"].empty_label = "Selecione o curso"
+        self.cargas_dos_cursos = {c.pk: c.carga_horaria for c in cursos_qs if c.carga_horaria}
+        self.fields["carga_horaria"].widget.attrs["min"] = 1
+        self.fields["carga_horaria"].help_text = "Vem do curso; ajuste se este aluno fez outra carga."
         self.fields["situacao"].required = False
-        self.fields["situacao"].help_text = "Cancelado: o aluno sai das listas da turma (o cadastro continua)."
+        self.fields["situacao"].help_text = (
+            "Interessado (ainda não confirmado) e Cancelado ficam fora das listas da turma e sem certificado.")
         # Autocompletar com os valores já usados (as listas são desenhadas no template, com os mesmos ids).
         self.fields["cidade"].widget.attrs.update({"list": "lista-cidades", "autocomplete": "off"})
         self.fields["bairro"].widget.attrs.update({"list": "lista-bairros", "autocomplete": "off"})
@@ -82,6 +92,12 @@ class AlunoForm(forms.ModelForm):
                 ordem.append(f"remover_{campo}")
         base = [n for n in self.fields if n not in ordem]
         self.order_fields(base + ordem)
+
+    def clean(self):
+        dados = super().clean()
+        if dados.get("curso") and not dados.get("carga_horaria"):
+            dados["carga_horaria"] = dados["curso"].carga_horaria       # sem JavaScript: vem do curso no servidor
+        return dados
 
     def clean_situacao(self):
         """Em branco (cadastro antigo ou formulário sem o campo): mantém a situação atual ou começa como Inscrito."""
@@ -107,9 +123,7 @@ class AlunoForm(forms.ModelForm):
 class TurmaForm(forms.ModelForm):
     class Meta:
         model = Turma
-        fields = ["nome", "curso", "curso_outro", "tipo_curso", "data_inicio", "data_termino", "datas_aproximadas",
-                  "datas_curso", "dias_horario", "horario_aulas", "horario_provas", "carga_horaria", "instrutor", "local",
-                  "vagas", "status", "observacoes"]
+        fields = ["nome", "data_inicio", "data_termino", "datas_aproximadas", "instrutor", "vagas", "status", "observacoes"]
         widgets = {"data_inicio": _DataInput(), "data_termino": _DataInput(), "observacoes": forms.Textarea(attrs={"rows": 3})}
         error_messages = {
             "nome": {"required": "Informe o nome ou código da turma."},
@@ -119,26 +133,10 @@ class TurmaForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["curso"].queryset = TipoServico.objects.filter(categoria="capacitacao").order_by("nome")
-        self.fields["curso"].empty_label = "Selecione o curso"
-        self.fields["carga_horaria"].widget.attrs["min"] = 1
         self.fields["vagas"].widget.attrs["min"] = 1
 
     def clean_nome(self):
         return " ".join(self.cleaned_data["nome"].split())
-
-    def clean_datas_curso(self):
-        texto = (self.cleaned_data.get("datas_curso") or "").strip()
-        ruins = cursos.validar_datas(texto)
-        if ruins:
-            raise forms.ValidationError("Data inválida: " + ", ".join(ruins) + ". Use o formato 26/11/2026, separando por vírgula.")
-        return ", ".join(f"{d:%d/%m/%Y}" for d in cursos.ler_datas(texto))
-
-    def clean(self):
-        dados = super().clean()
-        if not dados.get("curso") and not (dados.get("curso_outro") or "").strip():
-            self.add_error("curso", "Informe o curso: escolha um tipo de serviço de capacitação ou descreva-o no campo ao lado.")
-        return dados
 
 
 class CertificadoForm(forms.Form):

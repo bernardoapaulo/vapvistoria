@@ -41,7 +41,18 @@ def _p(texto, estilo=BASE):
 
 
 def empresa_de(cfg):
-    return {"razao_social": cfg.razao_social, "cnpj": cfg.cnpj, "endereco": cfg.endereco, "cidade": cfg.cidade}
+    return {"razao_social": cfg.razao_social, "cnpj": cfg.cnpj, "endereco": cfg.endereco, "cidade": cfg.cidade,
+            "contato": contato_de(cfg)}
+
+
+def contato_de(cfg):
+    """"Tel.: ... · E-mail: ..." (só o que estiver preenchido)."""
+    partes = []
+    if cfg.telefones.strip():
+        partes.append(f"Tel.: {cfg.telefones.strip()}")
+    if cfg.email.strip():
+        partes.append(f"E-mail: {cfg.email.strip()}")
+    return " · ".join(partes)
 
 
 def _imagem_logo(cfg, altura):
@@ -88,28 +99,48 @@ def _fabrica_canvas(rodape):
 
 
 # ---------- Lista de presença ----------
+def _periodo_da_turma(turma, dia):
+    if dia:
+        return f"{dia:%d/%m/%Y}"
+    fim = turma.data_termino
+    if fim and fim != turma.data_inicio:
+        return f"{turma.data_inicio:%d/%m/%Y} a {fim:%d/%m/%Y}"
+    return f"{turma.data_inicio:%d/%m/%Y}"
+
+
 def gerar_lista_presenca(turma, alunos, dia, cfg, emitido_em):
-    """PDF A4 paisagem. `alunos` já vem filtrado (sem cancelados) e em ordem alfabética."""
+    """PDF A4 paisagem. `alunos` já vem filtrado (sem cancelados nem interessados) e em ordem alfabética.
+    `dia` vazio: o cabeçalho traz o período da turma. Turma com mais de um curso ganha a coluna "Curso"."""
     pagina = landscape(A4)
     margem = 1.5 * cm
-    topo = 4.3 * cm
     empresa = empresa_de(cfg)
-    curso = cursos.nome_curto_do_curso(turma)
+    lista_cursos = cursos.cursos_dos_alunos(alunos)
+    misturada = len(lista_cursos) > 1 or (lista_cursos and any(not a.curso_id for a in alunos))
     total = len(alunos)
     logo = _imagem_logo(cfg, 1.7 * cm)
+    largura_util = pagina[0] - 2 * margem
+    titulo = _p(f"{turma.nome} · {_periodo_da_turma(turma, dia)}", ParagraphStyle(
+        "tp", parent=BASE, fontName="Helvetica-Bold", fontSize=10.5, alignment=TA_RIGHT))
+    linha_cursos = _p(" · ".join(c.nome.upper() for c in lista_cursos), ParagraphStyle(
+        "tc", parent=BASE, fontSize=9.5, leading=12, alignment=TA_RIGHT))
+    largura_titulo = largura_util - 7 * cm
+    _, alto_titulo = titulo.wrap(largura_titulo, 4 * cm)
+    _, alto_cursos = linha_cursos.wrap(largura_titulo, 6 * cm) if lista_cursos else (0, 0)
+    topo = 3.5 * cm + max(alto_titulo + alto_cursos, 0.8 * cm) + 0.4 * cm
 
     def cabecalho(canvas, doc):
         canvas.saveState()
         largura, altura = pagina
         logo.drawOn(canvas, margem, altura - 0.9 * cm - 1.7 * cm)
         x = margem + logo.drawWidth + 0.5 * cm
-        y = altura - 1.35 * cm
+        y = altura - 1.25 * cm
         canvas.setFillColor(colors.black)
         canvas.setFont("Helvetica-Bold", 11)
         canvas.drawString(x, y, empresa["razao_social"])
         canvas.setFont("Helvetica", 9)
-        canvas.drawString(x, y - 0.5 * cm, f"CNPJ: {empresa['cnpj']}")
-        canvas.drawString(x, y - 0.95 * cm, empresa["endereco"])
+        canvas.drawString(x, y - 0.45 * cm, f"CNPJ: {empresa['cnpj']}")
+        canvas.drawString(x, y - 0.85 * cm, empresa["endereco"])
+        canvas.drawString(x, y - 1.25 * cm, empresa["contato"])
         base = altura - 3.0 * cm
         canvas.setStrokeColor(LINHA)
         canvas.setLineWidth(1.2)
@@ -117,24 +148,29 @@ def gerar_lista_presenca(turma, alunos, dia, cfg, emitido_em):
         canvas.setFillColor(colors.black)
         canvas.setFont("Helvetica-Bold", 14)
         canvas.drawString(margem, base - 0.75 * cm, f"Lista de Presença ({total})")
-        canvas.setFont("Helvetica", 10)
-        canvas.drawRightString(largura - margem, base - 0.75 * cm, f"{curso} - {dia:%d/%m/%Y}")
+        titulo.drawOn(canvas, largura - margem - largura_titulo, base - 0.3 * cm - alto_titulo)
+        if lista_cursos:
+            linha_cursos.drawOn(canvas, largura - margem - largura_titulo, base - 0.3 * cm - alto_titulo - alto_cursos)
         canvas.restoreState()
 
     buffer = BytesIO()
     doc = BaseDocTemplate(buffer, pagesize=pagina, leftMargin=margem, rightMargin=margem, topMargin=topo, bottomMargin=1.6 * cm,
                           title=f"Lista de presença - {turma.nome}", author=empresa["razao_social"])
-    moldura = Frame(margem, 1.6 * cm, pagina[0] - 2 * margem, pagina[1] - topo - 1.6 * cm, id="corpo",
+    moldura = Frame(margem, 1.6 * cm, largura_util, pagina[1] - topo - 1.6 * cm, id="corpo",
                     leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)
     doc.addPageTemplates([PageTemplate(id="lista", frames=[moldura], onPage=cabecalho)])
 
-    larguras = [1.2 * cm, 7.4 * cm, 4.7 * cm, 3.7 * cm, pagina[0] - 2 * margem - 17.0 * cm]
-    linhas = [[_p("Nº", CABECALHO_CENTRO), _p("Nome completo", CABECALHO), _p("Empresa", CABECALHO),
-               _p("CPF", CABECALHO), _p("Assinatura", CABECALHO)]]
+    titulos = ["Nº", "Nome completo", "Empresa", "CPF"] + (["Curso"] if misturada else []) + ["Assinatura"]
+    fixas = [1.2 * cm, 6.4 * cm, 3.6 * cm, 3.0 * cm, 4.2 * cm] if misturada else [1.2 * cm, 7.4 * cm, 4.7 * cm, 3.7 * cm]
+    larguras = fixas + [largura_util - sum(fixas)]
+    linhas = [[_p(t, CABECALHO_CENTRO if t == "Nº" else CABECALHO) for t in titulos]]
     for n, a in enumerate(alunos, 1):
-        linhas.append([_p(str(n), CELULA_CENTRO), _p(a.nome, CELULA), _p(a.empresa, CELULA), _p(a.cpf or "", CELULA), ""])
+        linha = [_p(str(n), CELULA_CENTRO), _p(a.nome, CELULA), _p(a.empresa, CELULA), _p(a.cpf or "", CELULA)]
+        if misturada:
+            linha.append(_p(a.curso.nome if a.curso_id else cursos.SEM_CURSO, CELULA))
+        linhas.append(linha + [""])
     if not alunos:
-        linhas.append([_p("", CELULA), _p("Nenhum aluno ativo nesta turma.", CELULA), "", "", ""])
+        linhas.append([_p("", CELULA), _p("Nenhum aluno ativo nesta turma.", CELULA)] + [""] * (len(titulos) - 2))
     tabela = Table(linhas, colWidths=larguras, repeatRows=1, splitByRow=1)
     tabela.setStyle(TableStyle([
         ("LINEBELOW", (0, 0), (-1, 0), 0.8, colors.black),
@@ -161,7 +197,7 @@ def linhas_do_oficio(alunos):
             for n, a in enumerate(alunos, 1)]
 
 
-def gerar_oficio_aprovados(turma, alunos, data_emissao, cfg, emitido_em):
+def gerar_oficio_aprovados(turma, alunos, data_emissao, cfg, emitido_em, horario_aulas="", horario_provas=""):
     """PDF A4 retrato no estilo de ofício. `alunos`: apenas Aprovados."""
     margem = 2 * cm
     pagina = A4
@@ -176,29 +212,25 @@ def gerar_oficio_aprovados(turma, alunos, data_emissao, cfg, emitido_em):
     doc.addPageTemplates([PageTemplate(id="oficio", frames=[moldura])])
 
     texto_empresa = [_p(empresa["razao_social"], ParagraphStyle("e1", parent=BASE, fontName="Helvetica-Bold", fontSize=10.5)),
-                     _p(f"CNPJ: {empresa['cnpj']}"), _p(empresa["endereco"])]
+                     _p(f"CNPJ: {empresa['cnpj']}"), _p(empresa["endereco"]), _p(empresa["contato"])]
     topo = Table([[logo, texto_empresa]], colWidths=[logo.drawWidth + 0.6 * cm, None], hAlign="LEFT")
     topo.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 0)]))
 
     cidade = empresa["cidade"].strip()
     data_texto = cursos.data_por_extenso(data_emissao)
     local_data = f"{cidade} {data_texto}" if "," in cidade else (f"{cidade}, {data_texto}" if cidade else data_texto)
-    paragrafo = cursos.texto_do_oficio(cfg.texto_oficio, cfg.texto_resolucao, turma, datas)
+    lista_cursos = cursos.cursos_dos_alunos(alunos)
+    paragrafo = cursos.texto_do_oficio(cfg.texto_oficio, cfg.texto_resolucao, lista_cursos, datas, horario_aulas, horario_provas)
+    titulo = " E ".join(cursos.titulo_do_curso(c) for c in lista_cursos) or turma.nome.upper()
 
-    dados = linhas_do_oficio(alunos)
-    periodo = f"{cursos.periodo_curto(datas)}\n{cursos.sigla_do_curso(turma)}".strip()
-    cabecalho = [_p("PERÍODO", CABECALHO_CENTRO), _p("ALUNO", CABECALHO_CENTRO), "", _p("IDENTIDADE", CABECALHO_CENTRO),
-                 _p("CPF", CABECALHO_CENTRO)]
-    linhas = [cabecalho]
-    for n, nome, identidade, cpf in dados:
-        linhas.append(["", _p(str(n), CELULA_CENTRO), _p(nome, CELULA), _p(identidade, CELULA), _p(cpf, CELULA_CENTRO)])
-    if not dados:
-        linhas.append(["", "", _p("Nenhum aluno aprovado nesta turma.", CELULA), "", ""])
-    celula_periodo = Paragraph(escape(cursos.periodo_curto(datas)) + "<br/>" + escape(cursos.sigla_do_curso(turma)),
-                               ParagraphStyle("per", parent=CELULA_CENTRO, fontSize=8.5, leading=11))
-    linhas[1][0] = celula_periodo
-    larguras = [2.7 * cm, 0.8 * cm, 7.0 * cm, 3.4 * cm, pagina[0] - 2 * margem - 13.9 * cm]
-    tabela = Table(linhas, colWidths=larguras, repeatRows=1, splitByRow=1)
+    # Um grupo por curso (alunos sem curso ficam num grupo próprio); a coluna Período é mesclada dentro do grupo.
+    grupos = [(c, [a for a in alunos if a.curso_id == c.pk]) for c in lista_cursos]
+    resto = [a for a in alunos if not a.curso_id]
+    if resto:
+        grupos.append((None, resto))
+    misturada = len(grupos) > 1
+    linhas = [[_p("PERÍODO", CABECALHO_CENTRO), _p("ALUNO", CABECALHO_CENTRO), "", _p("IDENTIDADE", CABECALHO_CENTRO),
+               _p("CPF", CABECALHO_CENTRO)]]
     estilo = [
         ("GRID", (0, 0), (-1, -1), 0.4, LINHA),
         ("SPAN", (1, 0), (2, 0)),
@@ -206,8 +238,25 @@ def gerar_oficio_aprovados(turma, alunos, data_emissao, cfg, emitido_em):
         ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#F2F2F2")),
     ]
-    if len(dados) > 1:
-        estilo.append(("SPAN", (0, 1), (0, len(dados))))     # Período mesclado em todas as linhas de alunos
+    estilo_periodo = ParagraphStyle("per", parent=CELULA_CENTRO, fontSize=8.5, leading=11)
+    numero = 0
+    for curso, do_grupo in grupos:
+        if misturada:
+            linha = len(linhas)
+            linhas.append([_p(curso.nome if curso else cursos.SEM_CURSO, CABECALHO), "", "", "", ""])
+            estilo.append(("SPAN", (0, linha), (-1, linha)))
+        primeira = len(linhas)
+        for _, nome, identidade, cpf in linhas_do_oficio(do_grupo):
+            numero += 1
+            linhas.append(["", _p(str(numero), CELULA_CENTRO), _p(nome, CELULA), _p(identidade, CELULA), _p(cpf, CELULA_CENTRO)])
+        sigla = curso.sigla_curso if curso else ""
+        linhas[primeira][0] = Paragraph(escape(cursos.periodo_curto(datas)) + "<br/>" + escape(sigla), estilo_periodo)
+        if len(do_grupo) > 1:
+            estilo.append(("SPAN", (0, primeira), (0, len(linhas) - 1)))
+    if not alunos:
+        linhas.append(["", "", _p("Nenhum aluno aprovado nesta turma.", CELULA), "", ""])
+    larguras = [2.7 * cm, 0.8 * cm, 7.0 * cm, 3.4 * cm, pagina[0] - 2 * margem - 13.9 * cm]
+    tabela = Table(linhas, colWidths=larguras, repeatRows=1, splitByRow=1)
     tabela.setStyle(TableStyle(estilo))
 
     assinatura = [Spacer(1, 1.8 * cm),
@@ -217,7 +266,7 @@ def gerar_oficio_aprovados(turma, alunos, data_emissao, cfg, emitido_em):
                   _p(cfg.instrutor_cargo, CENTRO)]
     elementos = [
         topo, Spacer(1, 1.2 * cm), _p(local_data, DIREITA), Spacer(1, 1.2 * cm),
-        _p(cursos.titulo_do_curso(turma), TITULO), Spacer(1, 1 * cm),
+        _p(titulo, TITULO), Spacer(1, 1 * cm),
         _p(paragrafo, CORPO), Spacer(1, 0.9 * cm),
         tabela, Spacer(1, 1.4 * cm),
         KeepTogether([_p("Nos termos,", CORPO), Spacer(1, 0.5 * cm), _p("Pede deferimento.", CORPO), *assinatura]),

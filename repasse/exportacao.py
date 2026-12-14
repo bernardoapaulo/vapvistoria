@@ -110,6 +110,8 @@ def pdf_por_placa(grupos, totais, empresa, logo, periodo_texto, emitido_em, filt
         el.append(Paragraph(escape(dados_empresa), centro))
     if empresa.get("endereco"):
         el.append(Paragraph(escape(empresa["endereco"]), centro))
+    if empresa.get("contato"):
+        el.append(Paragraph(escape(empresa["contato"]), centro))
     el += [Spacer(1, 0.3 * cm), Paragraph("Repasse de serviços", titulo),
            Paragraph(f"<b>Período:</b> {escape(periodo_texto)} &nbsp;&nbsp; <b>Emitido em:</b> {emitido_em:%d/%m/%Y}"
                      + (f"<br/>{escape(filtro_texto)}" if filtro_texto else ""), centro), Spacer(1, 0.4 * cm)]

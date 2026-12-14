@@ -24,6 +24,7 @@ from django.utils import timezone
 
 from agenda.models import Agendamento
 from contas.acesso import modulos_do_usuario
+from cadastros.models import Aluno
 from atendimentos.models import Atendimento
 from financeiro import repasse, services as financeiro
 from regravacoes.models import RegistroRegravacao
@@ -162,6 +163,10 @@ def caixas_da_pagina_inicial(usuario, hoje=None):
         caixas["regravacoes_pendentes"] = {"total": RegistroRegravacao.objects.filter(cancelada=False, pendente=True).count()}
     if usuario.has_perm("agenda.view_agendamento"):
         caixas["agendados"] = agendados()
+    if usuario.has_perm("cadastros.view_aluno") and "cursos" in modulos_do_usuario(usuario):
+        interessados = Aluno.objects.filter(situacao=Aluno.Situacao.INTERESSADO).count()
+        if interessados:
+            caixas["interessados"] = {"total": interessados}
     if usuario.has_perm("atendimentos.view_atendimento"):
         caixas["a_realizar"] = a_realizar(com_valores=usuario.has_perm("financeiro.ver_financeiro"))
     return caixas

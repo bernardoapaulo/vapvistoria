@@ -103,6 +103,11 @@ class ConfiguracaoEmpresa(models.Model):
     # Cursos (lista de presença e ofício de aprovados): o instrutor que assina e o texto do ofício.
     instrutor_nome = models.CharField("instrutor padrão (nome)", max_length=150, blank=True)
     instrutor_cargo = models.CharField("instrutor padrão (cargo)", max_length=100, blank=True, default="Instrutor")
+    instrutor_qualificacao = models.CharField(
+        "instrutor (qualificação no certificado)", max_length=60, blank=True, help_text="Ex.: PC-APC Esp.")
+    assinatura_instrutor = models.BinaryField("assinatura do instrutor", null=True, blank=True, editable=False)
+    nome_centro = models.CharField("nome do centro de capacitação", max_length=150, blank=True)
+    email = models.EmailField("e-mail", blank=True)
     texto_resolucao = models.CharField(
         "resolução citada no ofício", max_length=80, blank=True, default="Resolução 65/2022")
     texto_oficio = models.TextField(

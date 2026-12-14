@@ -24,6 +24,7 @@
     <dl class="detalhes">
       <div><dt>Turma</dt><dd>{% if perms.cadastros.view_turma %}<a href="{{ object.turma.get_absolute_url }}">{{ object.turma.nome }}</a>{% else %}{{ object.turma.nome }}{% endif %}
         <span class="etiqueta etiqueta--turma-{{ object.turma.status }}">{{ object.turma.get_status_display }}</span></dd></div>
+      <div><dt>Curso</dt><dd>{% if object.curso %}{{ object.curso.nome }}{% if object.carga_horaria %} ({{ object.carga_horaria }} h){% endif %}{% else %}<span class="etiqueta etiqueta--pendente">Sem curso</span>{% endif %}</dd></div>
       <div><dt>Situação na turma</dt><dd><span class="etiqueta etiqueta--sit-{{ object.situacao }}">{{ object.get_situacao_display }}</span></dd></div>
       <div><dt>CPF</dt><dd>{{ object.cpf_mascarado|default:"—" }}</dd></div>
       <div><dt>Identidade</dt><dd>{{ object.identidade_mascarada|default:"—" }}</dd></div>
@@ -45,6 +46,12 @@
 
   <div class="cartao">
     <h2>Certificado</h2>
+    {% if perms.cadastros.emitir_documento_turma %}
+      <div class="acoes">
+        {% if bloqueio_certificado %}<button type="button" class="btn" disabled aria-describedby="ajuda-bloqueio">Gerar certificado (PDF)</button>
+        {% else %}<a class="btn" href="{% url 'aluno_certificado_gerar' object.pk %}">Gerar certificado (PDF)</a>{% endif %}
+      </div>
+    {% endif %}
     {% if object.certificado %}
       <p><span class="etiqueta etiqueta--ativo">Anexado</span>
         em {{ object.certificado.enviado_em|date:"d/m/Y H:i" }}{% if object.certificado.nome_original %} · {{ object.certificado.nome_original }}{% endif %}</p>

@@ -10,25 +10,7 @@ from datetime import date, datetime, timedelta
 MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro",
          "Novembro", "Dezembro"]
 
-SIGLAS = {"formacao": "CFVV", "reciclagem": "CRVV", "ambos": "CFVV e CRVV"}
-TITULOS = {
-    "formacao": "CURSO DE FORMAÇÃO DE VISTORIADOR VEICULAR",
-    "reciclagem": "CURSO DE RECICLAGEM DE VISTORIADOR VEICULAR",
-    "ambos": "CURSO DE FORMAÇÃO E RECICLAGEM DE VISTORIADOR VEICULAR",
-}
-CURSOS_NO_TEXTO = {
-    "formacao": "Curso de Formação de Vistoriador Veicular",
-    "reciclagem": "Curso de Reciclagem de Vistoriador Veicular",
-    "ambos": "Curso de Formação de Vistoriador Veicular e Curso de Reciclagem de Vistoriador Veicular",
-}
-
-TEXTO_PADRAO_OFICIO = (
-    "Conforme {resolucao}, segue abaixo relação dos candidatos aprovados no {curso} que foi ministrado nos dias {dias} "
-    "nesta empresa no período de {horario_aulas}, as respectivas provas no período de {horario_provas}.")
-A_DEFINIR = "(a definir)"
-
-
-# ---------- Máscaras (LGPD) ----------
+# ---------- Máscaras (LGPD) e leitura de datas ----------
 def somente_digitos(valor):
     return re.sub(r"\D", "", valor or "")
 
@@ -87,21 +69,42 @@ def ler_datas(texto):
     return sorted(datas)
 
 
-def validar_datas(texto):
-    """Devolve a lista de trechos inválidos (para o formulário avisar)."""
-    ruins = []
-    for pedaco in re.split(r"[,;]", texto or ""):
-        pedaco = pedaco.strip()
-        if pedaco and not ler_datas(pedaco):
-            ruins.append(pedaco)
-    return ruins
+# ---------- Curso (agora é do ALUNO: uma turma pode misturar cursos) ----------
+TITULOS_POR_SIGLA = {
+    "CFVV": "CURSO DE FORMAÇÃO DE VISTORIADOR VEICULAR",
+    "CRVV": "CURSO DE RECICLAGEM DE VISTORIADOR VEICULAR",
+}
+NOMES_NO_TEXTO_POR_SIGLA = {
+    "CFVV": "Curso de Formação de Vistoriador Veicular",
+    "CRVV": "Curso de Reciclagem de Vistoriador Veicular",
+}
+TEXTO_PADRAO_OFICIO = (
+    "Conforme {resolucao}, segue abaixo relação dos candidatos aprovados no {curso} que foi ministrado nos dias {dias} "
+    "nesta empresa{horarios}.")
+SEM_CURSO = "Sem curso"
+
+
+def data_por_extenso(d):
+    """27 de Novembro de 2026 (como no ofício de exemplo)."""
+    return f"{d.day} de {MESES[d.month - 1]} de {d.year}"
+
+
+def cursos_dos_alunos(alunos):
+    """Cursos distintos dos alunos, em ordem alfabética (alunos sem curso não entram)."""
+    achados = {a.curso_id: a.curso for a in alunos if a.curso_id}
+    return sorted(achados.values(), key=lambda c: _chave_nome(c.nome))
+
+
+def titulo_do_curso(curso):
+    return TITULOS_POR_SIGLA.get(curso.sigla_curso.strip().upper(), curso.nome.upper())
+
+
+def curso_no_texto(curso):
+    return NOMES_NO_TEXTO_POR_SIGLA.get(curso.sigla_curso.strip().upper(), curso.nome)
 
 
 def datas_da_turma(turma):
-    """Dias de aula: os informados em "datas do curso" ou, sem isso, do início ao término (ou só o início)."""
-    informadas = ler_datas(turma.datas_curso)
-    if informadas:
-        return informadas
+    """Todos os dias do início ao término (ou só o início)."""
     inicio, fim = turma.data_inicio, turma.data_termino or turma.data_inicio
     if not inicio:
         return []
@@ -141,43 +144,26 @@ def periodo_curto(datas):
     """Para a coluna Período da tabela: "26 e 27/11/2026"; meses diferentes: "30/11/2026 e 01/12/2026"."""
     if not datas:
         return ""
+    if len(datas) > 3:
+        a, b = datas[0], datas[-1]
+        return f"{a:%d/%m/%Y} a {b:%d/%m/%Y}"
     if len({(d.year, d.month) for d in datas}) == 1:
         d = datas[0]
         return f"{_lista_com_e([x.day for x in datas])}/{d:%m/%Y}"
     return _lista_com_e([f"{d:%d/%m/%Y}" for d in datas])
 
 
-def data_por_extenso(d):
-    """27 de Novembro de 2026 (como no ofício de exemplo)."""
-    return f"{d.day} de {MESES[d.month - 1]} de {d.year}"
-
-
-# ---------- Curso ----------
-def titulo_do_curso(turma):
-    if turma.tipo_curso in TITULOS:
-        return TITULOS[turma.tipo_curso]
-    return (turma.curso_nome or turma.nome).upper()
-
-
-def curso_no_texto(turma):
-    if turma.tipo_curso in CURSOS_NO_TEXTO:
-        return CURSOS_NO_TEXTO[turma.tipo_curso]
-    return turma.curso_nome or turma.nome
-
-
-def sigla_do_curso(turma):
-    return SIGLAS.get(turma.tipo_curso, "")
-
-
-def nome_curto_do_curso(turma):
-    """Para o cabeçalho da lista de presença (ex.: "Curso de Formação e Reciclagem")."""
-    if turma.tipo_curso == "ambos":
-        return "CURSO DE FORMAÇÃO E RECICLAGEM"
-    if turma.tipo_curso == "formacao":
-        return "CURSO DE FORMAÇÃO"
-    if turma.tipo_curso == "reciclagem":
-        return "CURSO DE RECICLAGEM"
-    return (turma.curso_nome or turma.nome).upper()
+def periodo_do_certificado(inicio, fim):
+    """"28 de novembro de 2026", "28 e 29 de novembro de 2026", "28 a 30 de novembro de 2026" e viradas de mês/ano."""
+    fim = fim or inicio
+    mes = lambda d: MESES[d.month - 1].lower()
+    if fim <= inicio:
+        return f"{inicio.day} de {mes(inicio)} de {inicio.year}"
+    ligacao = "e" if (fim - inicio).days == 1 else "a"
+    if (inicio.year, inicio.month) == (fim.year, fim.month):
+        return f"{inicio.day} {ligacao} {fim.day} de {mes(fim)} de {fim.year}"
+    ano_inicial = f" de {inicio.year}" if inicio.year != fim.year else ""
+    return f"{inicio.day} de {mes(inicio)}{ano_inicial} {ligacao} {fim.day} de {mes(fim)} de {fim.year}"
 
 
 class _Seguro(dict):
@@ -185,14 +171,26 @@ class _Seguro(dict):
         return "{" + chave + "}"
 
 
-def texto_do_oficio(modelo, resolucao, turma, datas):
-    """Preenche o texto-modelo (do Administrador ou o padrão). Chaves desconhecidas ficam como estão, sem erro."""
-    base = (modelo or "").strip() or TEXTO_PADRAO_OFICIO
+def _sem_trechos_vazios(modelo, valores):
+    """Num texto próprio do Administrador, tira o trecho (entre vírgulas/pontos) que citava um horário não preenchido."""
+    for chave in ("horario_aulas", "horario_provas"):
+        if not valores[chave]:
+            modelo = re.sub(r"[,;]?[^,;.]*\{" + chave + r"\}[^,;.]*", "", modelo)
+    return modelo
+
+
+def texto_do_oficio(modelo, resolucao, cursos, datas, horario_aulas="", horario_provas=""):
+    """Preenche o texto-modelo (do Administrador ou o padrão). As frases de horário só saem se preenchidas."""
+    aulas, provas = (horario_aulas or "").strip(), (horario_provas or "").strip()
+    horarios = f" no período de {aulas}" if aulas else ""
+    if provas:
+        horarios += f", as respectivas provas no período de {provas}"
     valores = _Seguro(
-        resolucao=(resolucao or "resolução").strip(), curso=curso_no_texto(turma), dias=dias_por_extenso(datas),
-        horario_aulas=turma.horario_aulas.strip() or A_DEFINIR, horario_provas=turma.horario_provas.strip() or A_DEFINIR)
+        resolucao=(resolucao or "resolução").strip(), curso=_lista_com_e([curso_no_texto(c) for c in cursos]) or "curso",
+        dias=dias_por_extenso(datas), horario_aulas=aulas, horario_provas=provas, horarios=horarios)
+    base = (modelo or "").strip() or TEXTO_PADRAO_OFICIO
     try:
-        return base.format_map(valores)
+        return _sem_trechos_vazios(base, valores).format_map(valores)
     except (ValueError, IndexError):         # chave mal escrita (ex.: "{") no texto do Administrador
         return TEXTO_PADRAO_OFICIO.format_map(valores)
 
@@ -200,14 +198,14 @@ def texto_do_oficio(modelo, resolucao, turma, datas):
 def alunos_ativos(turma):
     """Alunos que aparecem nas listas: todos menos os Cancelados, em ordem alfabética (sem diferenciar acento/caixa)."""
     from .models import Aluno
-    alunos = list(turma.alunos.exclude(situacao=Aluno.Situacao.CANCELADO))
+    alunos = list(turma.alunos.exclude(situacao__in=(Aluno.Situacao.CANCELADO, Aluno.Situacao.INTERESSADO)).select_related("curso"))
     alunos.sort(key=lambda a: _chave_nome(a.nome))
     return alunos
 
 
 def alunos_aprovados(turma):
     from .models import Aluno
-    alunos = list(turma.alunos.filter(situacao=Aluno.Situacao.APROVADO))
+    alunos = list(turma.alunos.filter(situacao=Aluno.Situacao.APROVADO).select_related("curso"))
     alunos.sort(key=lambda a: _chave_nome(a.nome))
     return alunos
 

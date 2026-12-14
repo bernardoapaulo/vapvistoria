@@ -18,7 +18,7 @@ from pypdf import PdfReader
 from cadastros import comprovantes, cursos
 from cadastros.dados_ficticios import _cpf
 from cadastros.models import Aluno, ComprovanteAluno, EmissaoDocumento, HistoricoComprovante, Turma
-from cadastros.tests.fabrica import criar_aluno, criar_turma, liberar_certificado
+from cadastros.tests.fabrica import criar_aluno, criar_turma, liberar_certificado, curso_de_teste
 from cadastros.tests.test_certificados import imagem, pdf_valido
 from contas.permissoes import ADMINISTRADOR, FUNCIONARIO
 from regravacoes.models import ConfiguracaoEmpresa
@@ -69,7 +69,6 @@ class MascarasTest(TestCase):
 class DatasTest(TestCase):
     def test_leitura_ignora_o_que_nao_e_data(self):
         self.assertEqual(cursos.ler_datas("27/11/2026, 26/11/2026, lixo, 26/11/2026"), [date(2026, 11, 26), date(2026, 11, 27)])
-        self.assertEqual(cursos.validar_datas("26/11/2026, xx"), ["xx"])
 
     def test_dias_por_extenso_e_periodo(self):
         d = [date(2026, 11, 26), date(2026, 11, 27)]
@@ -85,15 +84,17 @@ class DatasTest(TestCase):
         self.assertEqual(cursos.datas_da_turma(Turma(nome="T", data_inicio=date(2026, 3, 2))), [date(2026, 3, 2)])
 
     def test_texto_do_oficio_padrao_e_editado_sem_quebrar(self):
-        t = Turma(nome="T", data_inicio=date(2026, 11, 26), tipo_curso="ambos", horario_aulas="08:00 às 17:30", horario_provas="17:40 às 18:30",
-                  datas_curso="26/11/2026, 27/11/2026")
-        datas = cursos.datas_da_turma(t)
-        texto = cursos.texto_do_oficio("", "Resolução 65/2022", t, datas)
+        lista = [curso_de_teste("Formação em Vistoria Veicular", 20, "CFVV"), curso_de_teste("Reciclagem em Vistoria Veicular", 10, "CRVV")]
+        datas = [date(2026, 11, 26), date(2026, 11, 27)]
+        texto = cursos.texto_do_oficio("", "Resolução 65/2022", lista, datas, "08:00 às 17:30", "17:40 às 18:30")
         for trecho in ("Resolução 65/2022", "26 e 27 de Novembro", "08:00 às 17:30", "17:40 às 18:30", "Curso de Formação", "Curso de Reciclagem"):
             self.assertIn(trecho, texto)
-        self.assertEqual(cursos.texto_do_oficio("Aprovados em {dias}.", "x", t, datas), "Aprovados em 26 e 27 de Novembro.")
-        self.assertIn("{coisa}", cursos.texto_do_oficio("Olá {coisa} {dias}", "x", t, datas))     # chave desconhecida fica como está
-        self.assertIn("08:00", cursos.texto_do_oficio("quebrado { {dias}", "x", t, datas))        # chave mal escrita: texto padrão
+        sem_horarios = cursos.texto_do_oficio("", "Resolução 65/2022", lista, datas)
+        self.assertNotIn("período de 0", sem_horarios)
+        self.assertNotIn("provas", sem_horarios)
+        self.assertEqual(cursos.texto_do_oficio("Aprovados em {dias}.", "x", lista, datas), "Aprovados em 26 e 27 de Novembro.")
+        self.assertIn("{coisa}", cursos.texto_do_oficio("Olá {coisa} {dias}", "x", lista, datas))     # chave desconhecida fica como está
+        self.assertIn("08:00", cursos.texto_do_oficio("quebrado { {dias}", "x", lista, datas, "08:00"))  # chave mal escrita: texto padrão
 
 
 class BaseCursosTest(TestCase):
@@ -115,12 +116,15 @@ class BaseCursosTest(TestCase):
         cfg.endereco, cfg.cidade = "Rua de Teste, 1, Centro, Cidade Teste - UF", "Cidade Teste, UF"
         cfg.instrutor_nome, cfg.instrutor_cargo = "Instrutor de Teste", "Instrutor"
         cfg.save()
-        self.turma = criar_turma("Turma de Teste", tipo_curso="ambos", horario_aulas="08:00 às 17:30", horario_provas="17:40 às 18:30",
-                                 datas_curso="26/11/2026, 27/11/2026")
+        self.formacao = curso_de_teste("Formação em Vistoria Veicular", 20, "CFVV")
+        self.reciclagem = curso_de_teste("Reciclagem em Vistoria Veicular", 10, "CRVV")
+        self.turma = criar_turma("Turma de Teste", data_inicio=date(2026, 11, 26), data_termino=date(2026, 11, 27))
         self.client.force_login(self.admin)
 
     def aluno(self, nome, i=1, turma=None, **extra):
-        dados = {"cpf": _cpf(f"{400000000 + i * 1237:09d}"), "identidade": f"{2000000 + i * 111}", "identidade_orgao": "SSP/ES"}
+        curso = self.formacao if i % 2 else self.reciclagem
+        dados = {"cpf": _cpf(f"{400000000 + i * 1237:09d}"), "identidade": f"{2000000 + i * 111}", "identidade_orgao": "SSP/ES",
+                 "curso": curso, "carga_horaria": curso.carga_horaria}
         dados.update(extra)
         return criar_aluno(nome, turma=turma or self.turma, **dados)
 
@@ -141,6 +145,7 @@ class ListaDeAprovadosTest(BaseCursosTest):
         return resposta
 
     def test_so_alunos_aprovados_entram_em_ordem_alfabetica(self):
+        Aluno.objects.update(curso=self.formacao)           # no mesmo curso: uma só ordem alfabética
         texto = " ".join(texto_paginas(self.pdf().content))
         self.assertIn("Ana Aprovada Teste".upper() if "ANA" in texto else "Ana Aprovada Teste", texto)
         self.assertIn("Zeca Aprovado Teste", texto)
@@ -161,10 +166,11 @@ class ListaDeAprovadosTest(BaseCursosTest):
         self.assertNotIn(self.ap1.cpf.encode(), conteudo)
 
     def test_conteudo_do_oficio(self):
-        texto = " ".join(" ".join(texto_paginas(self.pdf(data="2026-11-27").content)).split())     # o título quebra em 2 linhas
+        resposta = self.pdf(data="2026-11-27", horario_aulas="08:00 às 17:30", horario_provas="17:40 às 18:30")
+        texto = " ".join(" ".join(texto_paginas(resposta.content)).split())     # o título quebra em 2 linhas
         for trecho in ("Empresa de Teste Ltda", "CNPJ: 11.222.333/0001-81", "Cidade Teste, UF 27 de Novembro de 2026",
-                       "CURSO DE FORMAÇÃO E RECICLAGEM DE VISTORIADOR VEICULAR", "Resolução 65/2022",
-                       "26 e 27 de Novembro", "08:00 às 17:30", "17:40 às 18:30", "26 e 27/11/2026", "CFVV e CRVV",
+                       "CURSO DE FORMAÇÃO DE VISTORIADOR VEICULAR E CURSO DE RECICLAGEM DE VISTORIADOR VEICULAR", "Resolução 65/2022",
+                       "26 e 27 de Novembro", "08:00 às 17:30", "17:40 às 18:30", "26 e 27/11/2026", "CFVV", "CRVV",
                        "Nos termos,", "Pede deferimento.", "Instrutor de Teste"):
             self.assertIn(trecho, texto)
 
@@ -243,7 +249,8 @@ class ListaDePresencaTest(BaseCursosTest):
             self.assertIn("CNPJ: 11.222.333/0001-81", pagina, n)
             self.assertIn("Rua de Teste, 1", pagina, n)
             self.assertIn("Lista de Presença (45)", pagina, n)
-            self.assertIn("CURSO DE FORMAÇÃO E RECICLAGEM - 27/11/2026", pagina, n)
+            self.assertIn("Turma de Teste · 27/11/2026", pagina, n)
+            self.assertIn("RECICLAGEM EM VISTORIA VEICULAR", pagina, n)
             self.assertIn(f"Página {n} de {len(paginas)}", pagina, n)
             self.assertIn("Emitido em", pagina, n)
         corpo = " ".join(paginas)
@@ -261,7 +268,7 @@ class ListaDePresencaTest(BaseCursosTest):
 
     def test_seletor_de_dia_vai_para_o_cabecalho_e_padrao_e_o_primeiro_dia(self):
         self.aluno("Aluno Unico Teste", 1)
-        self.assertIn("26/11/2026", " ".join(texto_paginas(self.client.get(self.url()).content)))
+        self.assertIn("26/11/2026 a 27/11/2026", " ".join(texto_paginas(self.client.get(self.url()).content)))   # período inteiro
         self.assertIn("27/11/2026", " ".join(texto_paginas(self.client.get(self.url(), {"dia": "2026-11-27"}).content)))
         pagina = self.client.get(reverse("turma_detalhe", args=[self.turma.pk]))
         self.assertContains(pagina, 'name="dia"')
@@ -310,15 +317,6 @@ class SituacaoDoAlunoTest(BaseCursosTest):
         pagina = self.client.get(reverse("aluno_novo"))
         for campo in ("identidade", "identidade_orgao", "empresa", "situacao"):
             self.assertContains(pagina, f'name="{campo}"')
-
-    def test_formulario_da_turma_valida_as_datas_do_curso(self):
-        dados = {"nome": "Turma Nova", "curso_outro": "Curso", "data_inicio": "2026-11-26", "status": "planejada",
-                 "datas_curso": "26/11/2026, xx", "tipo_curso": "ambos"}
-        r = self.client.post(reverse("turma_novo"), dados)
-        self.assertContains(r, "Data inválida: xx")
-        dados["datas_curso"] = "27/11/2026,26/11/2026"
-        self.assertEqual(self.client.post(reverse("turma_novo"), dados).status_code, 302)
-        self.assertEqual(Turma.objects.get(nome="Turma Nova").datas_curso, "26/11/2026, 27/11/2026")
 
 
 class ComprovanteTest(BaseCursosTest):
@@ -492,7 +490,7 @@ class CursosRotasEPermissoesTest(BaseCursosTest):
         a = self.aluno("Aluno Antigo Teste", 1)
         a.refresh_from_db()
         self.assertEqual((a.empresa, a.situacao), ("", "inscrito"))
-        self.assertEqual((self.turma.tipo_curso, ConfiguracaoEmpresa.obter().texto_resolucao), ("ambos", "Resolução 65/2022"))
+        self.assertEqual(ConfiguracaoEmpresa.obter().texto_resolucao, "Resolução 65/2022")
 
     def test_empresa_traz_os_campos_de_cursos_e_so_o_administrador_edita(self):
         pagina = self.client.get(reverse("empresa"))

@@ -8,7 +8,7 @@
     {% if form.non_field_errors %}<div class="erro-geral" role="alert">{{ form.non_field_errors }}</div>{% endif %}
 
     {% for campo in form %}
-      <div class="campo{% if campo.errors %} campo--com-erro{% endif %}" {% if campo.name == "turma" %}data-turma-campo{% endif %}>
+      <div class="campo{% if campo.errors %} campo--com-erro{% endif %}" {% if campo.name == "turma" %}data-turma-campo{% elif campo.name == "curso" %}data-curso-campo{% endif %}>
         {{ campo.label_tag }}
         {{ campo }}
         {% if campo.name == "turma" %}
@@ -21,6 +21,8 @@
         {% for erro in campo.errors %}<div class="campo__erro">{{ erro }}</div>{% endfor %}
       </div>
     {% endfor %}
+
+    {{ form.cargas_dos_cursos|json_script:"cargas-dos-cursos" }}
 
     <datalist id="lista-cidades">{% for c in cidades %}<option value="{{ c }}">{% endfor %}</datalist>
     <datalist id="lista-bairros">{% for b in bairros %}<option value="{{ b }}">{% endfor %}</datalist>

@@ -1,10 +1,10 @@
 """
-Filtros das listas de Alunos e de Turmas. Tudo vem da URL (GET): dá para compartilhar o endereço, e a paginação mantém
-os filtros. Um filtro com valor inválido é ignorado (a tela não quebra). `etiquetas()` monta os "chips" dos filtros ativos.
+Filtros das listas de Alunos e de Turmas. Vêm da URL (GET): dá para compartilhar o endereço, e a paginação mantém os
+filtros. A exceção é o CPF: chega por POST e fica na sessão (nunca na URL nem nos logs de acesso). Um filtro com valor inválido é ignorado (a tela não quebra). `etiquetas()` monta os "chips" dos filtros ativos.
 """
 from django import forms
-from django.db.models import Count, F, Q
-from django.db.models.functions import Lower
+from django.db.models import Count, F, Q, Value
+from django.db.models.functions import Lower, Replace
 
 from servicos.models import TipoServico
 
@@ -65,8 +65,8 @@ class FiltroAluno(FiltroBase):
 
     turma = forms.ModelChoiceField(queryset=Turma.objects.all(), label="Turma", required=False)
     provisoria = forms.BooleanField(label="Só alunos sem turma definida", required=False)
-    cidade = forms.CharField(label="Cidade", required=False, max_length=80)
-    bairro = forms.CharField(label="Bairro", required=False, max_length=80)
+    curso = forms.ChoiceField(label="Curso", required=False)
+    situacao = forms.ChoiceField(label="Situação na turma", required=False, choices=Aluno.Situacao.choices)
     campo_data = forms.ChoiceField(label="Período por", required=False, choices=CAMPOS_DATA)
     de = _Data(label="De", required=False)
     ate = _Data(label="Até", required=False)
@@ -74,21 +74,30 @@ class FiltroAluno(FiltroBase):
     certificado = forms.ChoiceField(label="Certificado", required=False, choices=[("com", "Com certificado"), ("sem", "Sem certificado")])
     ordem = forms.ChoiceField(label="Ordenar por", required=False, choices=ORDENS)
 
+    def __init__(self, dados=None, *args, **kwargs):
+        cursos = [(str(pk), nome) for pk, nome in
+                  TipoServico.objects.filter(categoria="capacitacao").order_by("nome").values_list("pk", "nome")]
+        # os campos são copiados no __init__ do formulário: as opções entram antes da validação
+        self.base_fields["curso"].choices = [("sem", "Sem curso"), *cursos]
+        super().__init__(dados, *args, **kwargs)
+
     def filtrar(self, qs):
         c = self.cleaned_data
         if c.get("q"):
             for termo in c["q"].split():
                 qs = qs.filter(
                     Q(nome__icontains=termo) | Q(celular__icontains=termo) | Q(email__icontains=termo)
-                    | Q(cidade__icontains=termo) | Q(bairro__icontains=termo) | Q(cpf__icontains=termo))
+                    | Q(cidade__icontains=termo) | Q(bairro__icontains=termo))
         if c.get("turma"):
             qs = qs.filter(turma=c["turma"])
         if c.get("provisoria"):
             qs = qs.filter(turma__provisoria=True)
-        if c.get("cidade"):
-            qs = qs.filter(cidade__iexact=c["cidade"])
-        if c.get("bairro"):
-            qs = qs.filter(bairro__iexact=c["bairro"])
+        if c.get("curso") == "sem":
+            qs = qs.filter(curso__isnull=True)
+        elif c.get("curso"):
+            qs = qs.filter(curso_id=c["curso"])
+        if c.get("situacao"):
+            qs = qs.filter(situacao=c["situacao"])
         campo = {"cadastro": "data_cadastro", "turma_inicio": "turma__data_inicio", "turma_termino": "turma__data_termino"}[
             c.get("campo_data") or "cadastro"]
         if c.get("de"):
@@ -106,10 +115,19 @@ class FiltroAluno(FiltroBase):
         return qs.order_by(*campos, "id")
 
 
-def alunos_filtrados(get):
+def so_digitos(texto):
+    return "".join(c for c in texto or "" if c.isdigit())
+
+
+def alunos_filtrados(get, cpf=""):
+    """`cpf`: só dígitos (parcial ou completo), vindo da sessão e nunca da URL."""
     filtro = FiltroAluno(get)
-    qs = Aluno.objects.select_related("turma", "certificado")
-    return filtro, filtro.filtrar(qs)
+    qs = filtro.filtrar(Aluno.objects.select_related("turma", "certificado", "curso"))
+    digitos = so_digitos(cpf)
+    if digitos:
+        qs = qs.annotate(cpf_digitos=Replace(Replace("cpf", Value("."), Value("")), Value("-"), Value(""))).filter(
+            cpf_digitos__contains=digitos)
+    return filtro, qs
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -118,12 +136,9 @@ class FiltroTurma(FiltroBase):
               ("-total_alunos", "Mais alunos")]
 
     status = forms.ChoiceField(label="Status", required=False, choices=Turma.Status.choices)
-    inicio_de = _Data(label="Início a partir de", required=False)
-    inicio_ate = _Data(label="Início até", required=False)
-    termino_de = _Data(label="Término a partir de", required=False)
-    termino_ate = _Data(label="Término até", required=False)
+    inicio = _Data(label="Início", required=False)
+    termino = _Data(label="Término", required=False)
     curso = forms.ModelChoiceField(queryset=TipoServico.objects.filter(categoria="capacitacao"), label="Curso", required=False)
-    instrutor = forms.CharField(label="Instrutor", required=False, max_length=120)
     alunos_min = forms.IntegerField(label="Alunos (mínimo)", required=False, min_value=0)
     alunos_max = forms.IntegerField(label="Alunos (máximo)", required=False, min_value=0)
     pendentes = forms.BooleanField(label="Com certificados pendentes", required=False)
@@ -135,18 +150,12 @@ class FiltroTurma(FiltroBase):
             qs = qs.filter(Q(nome__icontains=c["q"]))
         if c.get("status"):
             qs = qs.filter(status=c["status"])
-        if c.get("inicio_de"):
-            qs = qs.filter(data_inicio__gte=c["inicio_de"])
-        if c.get("inicio_ate"):
-            qs = qs.filter(data_inicio__lte=c["inicio_ate"])
-        if c.get("termino_de"):
-            qs = qs.filter(data_termino__gte=c["termino_de"])
-        if c.get("termino_ate"):
-            qs = qs.filter(data_termino__lte=c["termino_ate"])
-        if c.get("curso"):
-            qs = qs.filter(curso=c["curso"])
-        if c.get("instrutor"):
-            qs = qs.filter(instrutor__iexact=c["instrutor"])
+        if c.get("inicio"):
+            qs = qs.filter(data_inicio=c["inicio"])
+        if c.get("termino"):
+            qs = qs.filter(data_termino=c["termino"])
+        if c.get("curso"):      # turmas que têm ao menos um aluno deste curso
+            qs = qs.filter(pk__in=Aluno.objects.filter(curso=c["curso"]).values("turma_id"))
         if c.get("alunos_min") is not None:
             qs = qs.filter(total_alunos__gte=c["alunos_min"])
         if c.get("alunos_max") is not None:
@@ -158,7 +167,7 @@ class FiltroTurma(FiltroBase):
 
 def turmas_com_contagens():
     """Contagens feitas no banco: total de alunos, com certificado e pendentes."""
-    return (Turma.objects.select_related("curso")
+    return (Turma.objects
             .annotate(total_alunos=Count("alunos", distinct=True), com_certificado=Count("alunos__certificado", distinct=True))
             .annotate(pendentes=F("total_alunos") - F("com_certificado")))
 

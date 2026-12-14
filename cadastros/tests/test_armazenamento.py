@@ -14,7 +14,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 
 from cadastros.forms import AlunoForm
 from cadastros.models import Aluno, CertificadoAluno
-from cadastros.tests.fabrica import criar_aluno
+from cadastros.tests.fabrica import criar_aluno, curso_de_teste
 from financeiro.models import Despesa
 from regravacoes.models import AnexoRegravacao
 from vip_preparacao import armazenamento
@@ -86,7 +86,8 @@ class DocumentosForaDoDiscoTest(TestCase):
         aluno = Aluno.objects.get(pk=aluno.pk)
         form = AlunoForm(data={
             "nome": "Novo Nome", "cpf": aluno.cpf, "data_nascimento": "2000-01-01", "sexo": "F", "celular": "1",
-            "endereco": "Rua A", "cep": "29000-000", "turma": aluno.turma_id, "data_cadastro": "2026-01-01"}, instance=aluno)
+            "endereco": "Rua A", "cep": "29000-000", "turma": aluno.turma_id, "data_cadastro": "2026-01-01",
+            "curso": curso_de_teste().pk}, instance=aluno)
         self.assertTrue(form.is_valid(), form.errors)
 
     def test_envio_novo_continua_validando_tipo_e_tamanho(self):

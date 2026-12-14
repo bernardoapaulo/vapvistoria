@@ -10,7 +10,7 @@ from django.urls import reverse
 
 from cadastros.models import Aluno
 from cadastros.validators import validar_cep, validar_cpf
-from cadastros.tests.fabrica import criar_turma
+from cadastros.tests.fabrica import criar_turma, curso_de_teste
 from contas.permissoes import ADMINISTRADOR
 
 MEDIA_TESTE = tempfile.mkdtemp()
@@ -19,7 +19,7 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 20
 
 def dados_aluno(**extra):
     turma = criar_turma()
-    dados = {"turma": turma.pk, "numero": "1", "bairro": "Centro", "cidade": "Serra",
+    dados = {"turma": turma.pk, "curso": curso_de_teste().pk, "numero": "1", "bairro": "Centro", "cidade": "Serra",
         "nome": "Aluna Teste", "cpf": "529.982.247-25", "email": "", "data_nascimento": "2000-05-10",
         "sexo": "F", "celular": "(11) 98888-0000", "endereco": "Rua A, 1", "cep": "01001000",
         "observacoes": "", "data_cadastro": "2026-01-01",

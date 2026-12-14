@@ -16,7 +16,7 @@ from dashboard.exportacao import resposta_csv, texto_seguro
 
 from . import certificados, comprovantes
 from .crud import CriarCrud, DetalheCrud, EditarCrud, ExcluirCrud, ListaCrud, PermissaoCrudMixin
-from .filtros import FiltroAluno, alunos_filtrados
+from .filtros import FiltroAluno, alunos_filtrados, so_digitos
 from .forms import AlunoForm, CertificadoForm, ClienteForm, ComprovanteForm, VeiculoForm
 from .models import Aluno, CertificadoAluno, Cliente, ComprovanteAluno, Turma, Veiculo
 
@@ -112,7 +112,8 @@ class AlunoLista(PermissaoCrudMixin, ListView):
     paginate_by = settings.ITENS_POR_PAGINA
 
     def get_queryset(self):
-        self.filtro, qs = alunos_filtrados(self.request.GET)
+        self.cpf = _cpf_da_sessao(self.request)
+        self.filtro, qs = alunos_filtrados(self.request.GET, self.cpf)
         return qs
 
     def get_context_data(self, **kwargs):
@@ -120,12 +121,14 @@ class AlunoLista(PermissaoCrudMixin, ListView):
         u = self.request.user
         parametros = self.request.GET.copy()
         parametros.pop("page", None)
-        cidades, bairros = _opcoes_de_endereco()
         ctx.update(
             filtro=self.filtro, f=self.request.GET, termo=self.filtro.valor("q") or "", querystring=parametros.urlencode(),
             etiquetas=self.filtro.etiquetas(), total_filtros=self.filtro.total_ativos,
             turmas=Turma.objects.order_by("-data_inicio", "nome").only("id", "nome", "provisoria"),
-            cidades=cidades, bairros=bairros, campos_data=FiltroAluno.CAMPOS_DATA, ordens=FiltroAluno.ORDENS,
+            campos_data=FiltroAluno.CAMPOS_DATA, ordens=FiltroAluno.ORDENS,
+            cursos=self.filtro.fields["curso"].choices, situacoes=Aluno.Situacao.choices,
+            pode_ver_cpf=u.has_perm(PERMISSAO_CPF), filtro_cpf=self.cpf,
+            sem_curso=Aluno.objects.filter(curso__isnull=True).count(),
             status_opcoes=Turma.Status.choices,
             sem_turma=Aluno.objects.filter(turma__provisoria=True).count(),
             pode_exportar=u.has_perm("cadastros.exportar_alunos"),
@@ -135,18 +138,44 @@ class AlunoLista(PermissaoCrudMixin, ListView):
         return ctx
 
 
+PERMISSAO_CPF = "cadastros.exportar_alunos"      # só o Administrador vê a coluna e filtra por CPF
+CHAVE_CPF = "filtro_cpf"
+
+
+def _cpf_da_sessao(request):
+    return request.session.get(CHAVE_CPF, "") if request.user.has_perm(PERMISSAO_CPF) else ""
+
+
+class AlunoFiltroCpf(PermissionRequiredMixin, View):
+    """Guarda (ou limpa) o CPF procurado na sessão: chega por POST, para nunca aparecer na URL nem no log de acesso."""
+    permission_required = PERMISSAO_CPF
+    http_method_names = ["post"]
+
+    def post(self, request):
+        digitos = so_digitos(request.POST.get("cpf", ""))[:11]
+        if digitos:
+            request.session[CHAVE_CPF] = digitos
+        else:
+            request.session.pop(CHAVE_CPF, None)
+        destino = request.POST.get("voltar", "")
+        if destino and url_has_allowed_host_and_scheme(destino, allowed_hosts={request.get_host()}):
+            return redirect(destino)
+        return redirect("aluno_lista")
+
+
 class AlunoExportar(PermissionRequiredMixin, View):
     """CSV (Excel) da lista JÁ FILTRADA, só para quem tem a permissão. Sem CPF, documentos nem data de nascimento."""
     permission_required = "cadastros.exportar_alunos"
 
     def get(self, request):
-        _, qs = alunos_filtrados(request.GET)
+        _, qs = alunos_filtrados(request.GET, _cpf_da_sessao(request))
         resposta, escritor = resposta_csv(f"alunos-{timezone.localdate():%Y-%m-%d}.csv")
-        escritor.writerow(["Nome", "Celular", "E-mail", "Cidade", "Bairro", "Turma", "Status da turma",
+        escritor.writerow(["Nome", "Celular", "E-mail", "Cidade", "Bairro", "Turma", "Status da turma", "Curso", "Situação",
                            "Cadastro", "Certificado"])
         for a in qs.iterator():
             escritor.writerow([texto_seguro(x) for x in (
                 a.nome, a.celular, a.email, a.cidade, a.bairro, a.turma.nome, a.turma.get_status_display(),
+                a.curso.nome if a.curso_id else "", a.get_situacao_display(),
                 a.data_cadastro.strftime("%d/%m/%Y"), "Anexado" if hasattr(a, "certificado") else "Ainda não anexado")])
         return resposta
 
@@ -156,7 +185,7 @@ class AlunoDetalhe(HistoricoServicosMixin, DetalheCrud):
     template_name = "cadastros/aluno_detalhe.html"
 
     def get_queryset(self):
-        return Aluno.objects.select_related("turma", "turma__curso", "certificado")
+        return Aluno.objects.select_related("turma", "curso", "certificado")
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)

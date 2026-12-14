@@ -18,8 +18,8 @@ from servicos.models import TipoServico
 
 
 def dados_turma(**extra):
-    dados = {"nome": "Turma 10/2026", "curso_outro": "Curso X", "data_inicio": "2026-02-01", "data_termino": "2026-03-01",
-             "status": "planejada", "vagas": "", "carga_horaria": "", "instrutor": "", "local": "", "dias_horario": ""}
+    dados = {"nome": "Turma 10/2026", "data_inicio": "2026-02-01", "data_termino": "2026-03-01",
+             "status": "planejada", "vagas": "", "instrutor": ""}
     dados.update(extra)
     return dados
 
@@ -57,17 +57,15 @@ class TurmaCadastroTest(BaseTurmaTest):
         self.client.post(reverse("turma_novo"), dados_turma(nome="Sem término", data_termino=""))
         self.assertEqual(Turma.objects.count(), 2)
 
-    def test_exige_curso_do_servico_ou_texto(self):
-        resposta = self.client.post(reverse("turma_novo"), dados_turma(curso_outro=""))
-        self.assertContains(resposta, "Informe o curso")
-        curso = TipoServico.objects.create(nome="Curso Veicular", categoria="capacitacao", valor_padrao="900")
-        self.client.post(reverse("turma_novo"), dados_turma(curso_outro="", curso=curso.pk))
-        self.assertEqual(Turma.objects.get().curso_nome, "Curso Veicular")
+    def test_turma_nao_pede_curso_nem_horarios(self):
+        campos = self.client.get(reverse("turma_novo")).context["form"].fields
+        self.assertEqual(list(campos), ["nome", "data_inicio", "data_termino", "datas_aproximadas", "instrutor", "vagas",
+                                        "status", "observacoes"])
 
-    def test_so_oferece_servicos_de_capacitacao_como_curso(self):
+    def test_aluno_so_escolhe_servicos_de_capacitacao_como_curso(self):
         TipoServico.objects.create(nome="Vistoria", categoria="vistoria_cautelar", valor_padrao="250")
         capacitacao = TipoServico.objects.create(nome="Curso Veicular", categoria="capacitacao", valor_padrao="900")
-        opcoes = list(self.client.get(reverse("turma_novo")).context["form"].fields["curso"].queryset)
+        opcoes = list(self.client.get(reverse("aluno_novo")).context["form"].fields["curso"].queryset)
         self.assertEqual(opcoes, [capacitacao])
 
     def test_aviso_de_datas_incompativeis_com_o_status_nao_bloqueia(self):

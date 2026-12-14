@@ -206,6 +206,7 @@ input:disabled, select:disabled, textarea:disabled { opacity: 0.6; cursor: not-a
 
 /* ---------- Tabelas e listas longas: vidro mais opaco, sem blur ---------- */
 .tabela-wrap {
+  position: relative;                /* segura os rótulos só para leitor de tela dentro da rolagem */
   overflow-x: auto; background: var(--vidro-denso);
   border: 1px solid var(--vidro-borda-fina); border-radius: var(--raio-sm);
 }

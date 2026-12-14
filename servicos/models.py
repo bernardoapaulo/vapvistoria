@@ -22,6 +22,12 @@ class TipoServico(models.Model):
         validators=[MinValueValidator(Decimal("0.00"), "O valor não pode ser negativo.")],
     )
     ativo = models.BooleanField("ativo", default=True)
+    # Só para cursos (categoria Capacitação): vão para o aluno, as listas e o certificado.
+    carga_horaria = models.PositiveSmallIntegerField("carga horária do curso (horas)", null=True, blank=True)
+    sigla_curso = models.CharField(
+        "sigla do curso", max_length=12, blank=True, default="", db_default="", help_text="Ex.: CFVV (formação) ou CRVV (reciclagem).")
+    conteudo_programatico = models.TextField(
+        "conteúdo programático", blank=True, default="", db_default="", help_text="Sai no verso do certificado. Uma linha por item.")
     criado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL, verbose_name="cadastrado por", null=True, blank=True, editable=False,
         on_delete=models.SET_NULL, related_name="+")

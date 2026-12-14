@@ -20,13 +20,10 @@
         <div class="campo"><label for="f-curso">Curso</label>
           <select id="f-curso" name="curso"><option value="">Todos</option>
             {% for c in cursos %}<option value="{{ c.pk }}" {% if c.pk|stringformat:"s" == f.curso %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}</select></div>
-        <div class="campo"><label for="f-instrutor">Instrutor</label>
-          <select id="f-instrutor" name="instrutor"><option value="">Todos</option>
-            {% for i in instrutores %}<option value="{{ i }}" {% if i == f.instrutor %}selected{% endif %}>{{ i }}</option>{% endfor %}</select></div>
-        <div class="campo"><label for="f-inicio-de">Início a partir de</label><input id="f-inicio-de" type="date" name="inicio_de" value="{{ f.inicio_de }}"></div>
-        <div class="campo"><label for="f-inicio-ate">Início até</label><input id="f-inicio-ate" type="date" name="inicio_ate" value="{{ f.inicio_ate }}"></div>
-        <div class="campo"><label for="f-termino-de">Término a partir de</label><input id="f-termino-de" type="date" name="termino_de" value="{{ f.termino_de }}"></div>
-        <div class="campo"><label for="f-termino-ate">Término até</label><input id="f-termino-ate" type="date" name="termino_ate" value="{{ f.termino_ate }}"></div>
+        <div class="campo"><label for="f-inicio">Início</label><input id="f-inicio" type="date" name="inicio" value="{{ f.inicio }}">
+          {% if f.inicio %}<button type="button" class="btn btn--fantasma btn--pequeno" data-limpar-campo="f-inicio">Limpar data</button>{% endif %}</div>
+        <div class="campo"><label for="f-termino">Término</label><input id="f-termino" type="date" name="termino" value="{{ f.termino }}">
+          {% if f.termino %}<button type="button" class="btn btn--fantasma btn--pequeno" data-limpar-campo="f-termino">Limpar data</button>{% endif %}</div>
         <div class="campo"><label for="f-min">Alunos (mínimo)</label><input id="f-min" type="number" min="0" name="alunos_min" value="{{ f.alunos_min }}"></div>
         <div class="campo"><label for="f-max">Alunos (máximo)</label><input id="f-max" type="number" min="0" name="alunos_max" value="{{ f.alunos_max }}"></div>
         <div class="campo"><label for="f-ordem">Ordenar por</label>
@@ -46,12 +43,11 @@
   <div class="cartao tabela-wrap">
     {% if object_list %}
     <table class="responsiva">
-      <thead><tr><th>Turma</th><th>Curso</th><th>Início</th><th>Término</th><th>Instrutor</th><th>Status</th><th class="numero">Alunos</th><th class="numero">Certificados</th><th></th></tr></thead>
+      <thead><tr><th>Turma</th><th>Início</th><th>Término</th><th>Instrutor</th><th>Status</th><th class="numero">Alunos</th><th class="numero">Certificados</th><th></th></tr></thead>
       <tbody>
         {% for t in object_list %}
         <tr>
           <td data-rotulo="Turma"><a href="{{ t.get_absolute_url }}"><strong>{{ t.nome }}</strong></a>{% if t.provisoria %} <span class="etiqueta etiqueta--pendente">Provisória</span>{% endif %}</td>
-          <td data-rotulo="Curso">{{ t.curso_nome|default:"—" }}</td>
           <td data-rotulo="Início">{{ t.data_inicio|date:"d/m/Y" }}{% if t.datas_aproximadas %} (aprox.){% endif %}</td>
           <td data-rotulo="Término">{{ t.data_termino|date:"d/m/Y"|default:"—" }}</td>
           <td data-rotulo="Instrutor">{{ t.instrutor|default:"—" }}</td>

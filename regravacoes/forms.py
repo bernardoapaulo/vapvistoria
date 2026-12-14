@@ -177,10 +177,14 @@ class EmpresaForm(forms.ModelForm):
     logo_nova = forms.FileField(label="Logo (PNG ou JPG)", required=False,
                                 widget=forms.FileInput(attrs={"accept": "image/png,image/jpeg"}))
     remover_logo = forms.BooleanField(label="Voltar a usar a logo padrão do sistema", required=False)
+    assinatura_nova = forms.FileField(label="Assinatura do instrutor (PNG ou JPG)", required=False,
+                                      widget=forms.FileInput(attrs={"accept": "image/png,image/jpeg"}))
+    remover_assinatura = forms.BooleanField(label="Apagar a assinatura guardada", required=False)
 
     class Meta:
         model = ConfiguracaoEmpresa
-        fields = ["razao_social", "cnpj", "endereco", "telefones", "cidade", "rodape", "instrutor_nome", "instrutor_cargo", "texto_resolucao",
+        fields = ["razao_social", "cnpj", "endereco", "telefones", "email", "cidade", "rodape", "nome_centro", "instrutor_nome",
+                  "instrutor_cargo", "instrutor_qualificacao", "texto_resolucao",
                   "texto_oficio", "responsavel_recibo_nome",
                   "responsavel_recibo_funcao", "servico_motor", "servico_chassi", "servico_motor_chassi"]
 
@@ -191,16 +195,23 @@ class EmpresaForm(forms.ModelForm):
             self.fields[campo].queryset = regravacao
         self.fields["cidade"].help_text = "Aparece antes da data, no alto da declaração e do recibo."
 
+    def clean_assinatura_nova(self):
+        arquivo = self.cleaned_data.get("assinatura_nova")
+        return self._imagem_png(arquivo, "A assinatura") if arquivo else None
+
     def clean_logo_nova(self):
         arquivo = self.cleaned_data.get("logo_nova")
-        if not arquivo:
-            return None
+        return self._imagem_png(arquivo, "A logo") if arquivo else None
+
+    @staticmethod
+    def _imagem_png(arquivo, nome):
+        """Confere a imagem de verdade e regrava em PNG (sem metadados)."""
         if arquivo.size > 3 * 1024 * 1024:
-            raise ValidationError("Logo muito grande. O tamanho máximo é 3 MB.")
+            raise ValidationError(f"{nome} é muito grande. O tamanho máximo é 3 MB.")
         try:
             with Image.open(arquivo) as imagem:
                 if imagem.format not in ("PNG", "JPEG"):
-                    raise ValidationError("Envie a logo em PNG ou JPG.")
+                    raise ValidationError(f"{nome} precisa ser PNG ou JPG.")
                 imagem = ImageOps.exif_transpose(imagem).convert("RGBA")
                 imagem.thumbnail((900, 900))
                 saida = BytesIO()
@@ -213,6 +224,10 @@ class EmpresaForm(forms.ModelForm):
 
     def save(self, commit=True):
         cfg = super().save(commit=False)
+        if self.cleaned_data.get("assinatura_nova"):
+            cfg.assinatura_instrutor = self.cleaned_data["assinatura_nova"]
+        elif self.cleaned_data.get("remover_assinatura"):
+            cfg.assinatura_instrutor = None
         if self.cleaned_data.get("logo_nova"):
             cfg.logo, cfg.logo_tipo = self.cleaned_data["logo_nova"], "image/png"
         elif self.cleaned_data.get("remover_logo"):

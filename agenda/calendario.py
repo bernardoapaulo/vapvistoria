@@ -116,27 +116,16 @@ class Montador:
             if self._passa(ev, g.atendimento.veiculo.placa if g.atendimento.veiculo_id else ""):
                 yield ev
 
-    @staticmethod
-    def _dias_da_turma(t):
-        """Datas informadas do curso; sem elas, cada dia se o período é curto, senão só o início e o término (turma longa)."""
-        if t.datas_curso.strip():
-            return [(d, "Curso") for d in cursos.datas_da_turma(t)]
-        if not t.data_termino or (t.data_termino - t.data_inicio).days <= 6:
-            return [(d, "Curso") for d in cursos.datas_da_turma(t)]
-        return [(t.data_inicio, "Início da turma"), (t.data_termino, "Término da turma")]
-
     def turmas(self):
         from cadastros.models import Turma
         if not self.usuario.has_perm("cadastros.view_turma"):
             return
         qs = Turma.objects.exclude(status=Turma.Status.CANCELADA).filter(data_inicio__lt=self.dia_fim).filter(
-            Q(data_termino__gte=self.dia_ini) | Q(data_termino__isnull=True, data_inicio__gte=self.dia_ini)
-            | Q(datas_curso__gt=""))[:LIMITE]
+            Q(data_termino__gte=self.dia_ini) | Q(data_termino__isnull=True, data_inicio__gte=self.dia_ini))[:LIMITE]
         for t in qs:
-            horario = f" · {t.horario_aulas}" if t.horario_aulas else ""
-            for dia, rotulo in self._dias_da_turma(t):
+            for dia in cursos.datas_da_turma(t):     # evento de dia inteiro em cada dia, do início ao término
                 if self.dia_ini <= dia < self.dia_fim:
-                    ev = self._auto(f"tu-{t.pk}-{dia.isoformat()}", f"{rotulo}: {t.nome}{horario if rotulo == 'Curso' else ''}", dia,
+                    ev = self._auto(f"tu-{t.pk}-{dia.isoformat()}", f"Curso: {t.nome}", dia,
                                     reverse("turma_detalhe", args=[t.pk]), "curso", "Cursos (turma)", "Aula de curso")
                     if ev:
                         yield ev

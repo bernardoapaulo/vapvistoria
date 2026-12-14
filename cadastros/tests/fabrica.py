@@ -15,6 +15,13 @@ def criar_aluno(nome="Aluno Teste", celular="3", turma=None, **extra):
     return Aluno.objects.create(nome=nome, celular=celular, turma=turma or criar_turma(), **extra)
 
 
+def curso_de_teste(nome="Curso de Teste", carga=10, sigla="", conteudo=""):
+    from servicos.models import TipoServico
+    curso, _ = TipoServico.objects.get_or_create(nome=nome, categoria="capacitacao", defaults={
+        "valor_padrao": "0", "carga_horaria": carga, "sigla_curso": sigla, "conteudo_programatico": conteudo})
+    return curso
+
+
 def liberar_certificado(aluno):
     """Deixa o certificado do aluno liberável: situação Aprovado e comprovante de pagamento anexado (registro de teste)."""
     from cadastros.models import ComprovanteAluno

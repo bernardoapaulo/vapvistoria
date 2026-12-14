@@ -241,13 +241,13 @@ class AutomaticosTest(BaseCompromissoTest):
         self.assertEqual(evs[f"vc-{vip.pk}"]["extendedProps"]["tags"][0]["nome"], "Cobrança")
         self.assertTrue(evs[f"rg-{rg.pk}"]["url"].startswith("/"))
 
-    def test_turma_longa_mostra_so_inicio_e_termino_e_curta_mostra_cada_dia(self):
+    def test_turma_aparece_o_dia_inteiro_em_todos_os_dias_do_inicio_ao_termino(self):
         from cadastros.models import Turma
-        Turma.objects.create(nome="Longa", data_inicio=self.dia, data_termino=self.dia + timedelta(days=20))
-        Turma.objects.create(nome="Curta", data_inicio=self.dia, data_termino=self.dia + timedelta(days=2), datas_curso="")
-        Turma.objects.create(nome="Datas", data_inicio=self.dia, data_termino=self.dia + timedelta(days=30), datas_curso="08/01/2030, 09/01/2030")
-        titulos = sorted(e["title"].split(" ·")[0] for e in self.tipos().values() if str(e["id"]).startswith("tu-"))
-        self.assertEqual(titulos, ["Curso: Curta"] * 3 + ["Curso: Datas"] * 2 + ["Início da turma: Longa", "Término da turma: Longa"])
+        Turma.objects.create(nome="Curta", data_inicio=self.dia, data_termino=self.dia + timedelta(days=2))
+        Turma.objects.create(nome="Um dia", data_inicio=self.dia)
+        eventos = [e for e in self.tipos().values() if str(e["id"]).startswith("tu-")]
+        self.assertEqual(sorted(e["title"].split(" ·")[0] for e in eventos), ["Curso: Curta"] * 3 + ["Curso: Um dia"])
+        self.assertTrue(all(e["allDay"] for e in eventos))
 
     def test_automatico_nao_e_alteravel_pelo_endpoint_de_compromissos(self):
         r = self.client.post(reverse("agenda_compromisso_mover"), {"pk": 99999, "dia_inteiro": "false", "inicio": "2030-01-01T10:00"})

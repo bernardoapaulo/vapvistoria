@@ -10,17 +10,16 @@ from django.utils import timezone
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
-from servicos.models import TipoServico
-
+from . import catalogo_cursos as catalogo
 from . import certificados
 from .models import Aluno, Turma
 
-# nome, status, dias desde o início (negativo = começa no futuro), duração em dias, vagas, instrutor, local, dias e horário
+# nome, status, dias desde o início (negativo = começa no futuro), duração em dias, vagas, instrutor
 TURMAS = [
-    ("Turma 01/2026", Turma.Status.CONCLUIDA, 120, 40, 12, "Instrutor Exemplo Alves", "Sala 1 (fictícia)", "Seg. a sex., 19h às 22h"),
-    ("Turma 02/2026", Turma.Status.CONCLUIDA, 70, 30, 10, "Instrutora Modelo Lima", "Sala 2 (fictícia)", "Sáb., 8h às 17h"),
-    ("Turma 03/2026", Turma.Status.EM_ANDAMENTO, 15, 45, 10, "Instrutor Exemplo Alves", "Sala 1 (fictícia)", "Ter. e qui., 19h às 22h"),
-    ("Turma 04/2026", Turma.Status.PLANEJADA, -20, 40, 15, "Instrutora Modelo Lima", "Sala 2 (fictícia)", "Seg. a sex., 8h às 12h"),
+    ("Turma 01/2026", Turma.Status.CONCLUIDA, 120, 1, 12, "Instrutor Exemplo Alves"),
+    ("Turma 02/2026", Turma.Status.CONCLUIDA, 70, 2, 10, "Instrutora Modelo Lima"),
+    ("Turma 03/2026", Turma.Status.EM_ANDAMENTO, 1, 3, 10, "Instrutor Exemplo Alves"),
+    ("Turma 04/2026", Turma.Status.PLANEJADA, -20, 1, 15, "Instrutora Modelo Lima"),
 ]
 
 # nome, número, bairro, cidade (as cidades e bairros repetem de propósito: servem para testar os filtros)
@@ -58,21 +57,25 @@ def pdf_certificado_exemplo(aluno, turma):
     return saida.getvalue()
 
 
+def _cursos_ficticios():
+    """Formação e Reciclagem (a turma pode misturar os dois)."""
+    return [catalogo.obter_curso(catalogo.FORMACAO), catalogo.obter_curso(catalogo.RECICLAGEM)]
+
+
 def gerar_turmas_e_alunos(usuarios, alunos_base):
     """
     alunos_base: lista de dicts com os dados dos alunos fixos do popular_dados (nome, cpf, celular...).
-    Cria as turmas (curso = primeiro tipo de serviço de capacitação), distribui os alunos e gera alguns certificados.
+    Cria as turmas, distribui os alunos (cada um com o seu curso e carga horária) e gera alguns certificados.
     Devolve quantos alunos novos foram criados.
     """
     hoje = timezone.localdate()
-    curso = TipoServico.objects.filter(categoria="capacitacao").order_by("id").first()
+    cursos = _cursos_ficticios()
     turmas = []
-    for nome, status, desde, duracao, vagas, instrutor, local, dias in TURMAS:
+    for nome, status, desde, duracao, vagas, instrutor in TURMAS:
         inicio = hoje - timedelta(days=desde)
         turma, _ = Turma.objects.get_or_create(nome=nome, defaults={
-            "curso": curso, "curso_outro": "" if curso else "Capacitação veicular (exemplo)", "data_inicio": inicio,
-            "data_termino": inicio + timedelta(days=duracao), "status": status, "vagas": vagas, "instrutor": instrutor,
-            "local": local, "dias_horario": dias, "carga_horaria": 40, "criado_por": usuarios[0] if usuarios else None})
+            "data_inicio": inicio, "data_termino": inicio + timedelta(days=duracao), "status": status, "vagas": vagas,
+            "instrutor": instrutor, "criado_por": usuarios[0] if usuarios else None})
         turmas.append(turma)
 
     # alunos fixos (já com turma indicada) + alunos extras gerados, para cada turma ter vários
@@ -90,7 +93,9 @@ def gerar_turmas_e_alunos(usuarios, alunos_base):
         dados = dict(dados)
         turma = por_nome[dados.pop("turma", turmas[i % len(turmas)].nome)]
         nome = dados.pop("nome")
-        defaults = {"endereco": rua, "numero": numero, "bairro": bairro, "cidade": cidade, "turma": turma, **dados}
+        curso = cursos[i % 3 % 2]                      # turmas misturadas: formação e reciclagem
+        defaults = {"endereco": rua, "numero": numero, "bairro": bairro, "cidade": cidade, "turma": turma,
+                    "curso": curso, "carga_horaria": curso.carga_horaria + (4 if i % 7 == 0 else 0), **dados}
         aluno, criado = Aluno.objects.get_or_create(nome=nome, defaults=defaults)
         if criado:
             criados += 1
@@ -105,8 +110,8 @@ def gerar_turmas_e_alunos(usuarios, alunos_base):
     return criados
 
 
-# ---------- Cursos (Etapa A): tipo de curso, horários, situações, empresa, comprovantes e uma turma grande ----------
-SITUACOES = ["aprovado", "aprovado", "aprovado", "inscrito", "reprovado", "ausente", "cancelado"]
+# ---------- Situações (inclui Interessado), empresa, comprovantes, alunos sem curso e uma turma grande ----------
+SITUACOES = ["aprovado", "aprovado", "aprovado", "inscrito", "reprovado", "ausente", "cancelado", "interessado"]
 EMPRESAS = ["Master Vistorias Exemplo", "Alfa Vistoria Fictícia Ltda", "", "", "Authentica Car (fictícia)", "", "BR Vistoria Modelo"]
 ORGAOS = ["SSP/ES", "SSP/MG", "SPTC/ES", "SSP/SP", ""]
 NOME_TURMA_GRANDE = "Turma 05/2026 (grande, fictícia)"
@@ -126,52 +131,41 @@ def _pdf_comprovante_exemplo(aluno):
 
 def gerar_cursos_etapa_a(usuarios):
     """
-    Completa os dados de Cursos: tipo de curso e horários nas turmas, empresa/identidade/situação nos alunos, comprovantes
-    em parte dos alunos e uma turma grande (45 alunos) para testar paginação das listas em PDF.
-    Idempotente: só preenche o que está em branco. Devolve quantos alunos novos foram criados.
+    Completa os dados de Cursos: dados da empresa para o certificado, empresa/identidade/situação nos alunos,
+    comprovantes em parte deles, alguns interessados e sem curso, e uma turma grande (45 alunos) para a paginação das
+    listas em PDF. Idempotente: só preenche o que está em branco. Devolve quantos alunos novos foram criados.
     """
     from regravacoes.models import ConfiguracaoEmpresa
 
     from . import comprovantes
-    from .models import ComprovanteAluno, TipoCurso
+    from .models import ComprovanteAluno
 
     cfg = ConfiguracaoEmpresa.obter()
     # Só o que é específico de Cursos; razão social, CNPJ e endereço de exemplo vêm de regravacoes/dados_ficticios.py.
-    if not cfg.instrutor_nome:
-        cfg.instrutor_nome = "Instrutor Exemplo Alves"
+    for campo, valor in (("instrutor_nome", "Instrutor Exemplo Alves"), ("instrutor_qualificacao", "Esp. (exemplo)"),
+                         ("nome_centro", "Centro de Capacitação Fictício Exemplo Ltda"), ("email", "contato@exemplo.com")):
+        if not getattr(cfg, campo):
+            setattr(cfg, campo, valor)
     cfg.save()
-
-    tipos = [TipoCurso.FORMACAO, TipoCurso.RECICLAGEM, TipoCurso.AMBOS, TipoCurso.AMBOS]
-    for i, turma in enumerate(Turma.objects.exclude(nome=NOME_TURMA_GRANDE).order_by("id")[:4]):
-        mudou = False
-        if not turma.tipo_curso:
-            turma.tipo_curso, mudou = tipos[i % 4], True
-        if not turma.horario_aulas:
-            turma.horario_aulas, turma.horario_provas, mudou = "08:00 às 17:30", "17:40 às 18:30", True
-        if not turma.datas_curso and turma.data_termino and i % 2 == 0:
-            turma.datas_curso = f"{turma.data_inicio:%d/%m/%Y}, {turma.data_inicio + timedelta(days=1):%d/%m/%Y}"
-            mudou = True
-        if mudou:
-            turma.save()
+    cursos = _cursos_ficticios()
 
     usuario = usuarios[0] if usuarios else None
     criados = 0
     grande, _ = Turma.objects.get_or_create(nome=NOME_TURMA_GRANDE, defaults={
-        "curso_outro": "Curso de Formação e Reciclagem (exemplo)", "tipo_curso": TipoCurso.AMBOS,
         "data_inicio": timezone.localdate() - timedelta(days=10), "data_termino": timezone.localdate() - timedelta(days=9),
-        "status": Turma.Status.CONCLUIDA, "vagas": 50, "instrutor": "Instrutor Exemplo Alves", "local": "Auditório (fictício)",
-        "horario_aulas": "08:00 às 17:30", "horario_provas": "17:40 às 18:30", "criado_por": usuario})
+        "status": Turma.Status.CONCLUIDA, "vagas": 50, "instrutor": "Instrutor Exemplo Alves", "criado_por": usuario})
     for i in range(45):
         rua, numero, bairro, cidade = ENDERECOS[i % len(ENDERECOS)]
         nome = f"{NOMES[i % len(NOMES)]} {SOBRENOMES[(i // 3) % len(SOBRENOMES)]} Grande {i + 1:02d}"
         _, criado = Aluno.objects.get_or_create(nome=nome, defaults={
             "cpf": _cpf(f"{500000000 + i * 7727:09d}"), "celular": f"(27) 93333-{i:04d}", "data_nascimento": date(1980 + i % 20, 1 + i % 12, 1 + i % 27),
             "sexo": "F" if i % 2 else "M", "cep": f"{29000 + i:05d}-000", "endereco": rua, "numero": numero, "bairro": bairro,
-            "cidade": cidade, "turma": grande})
+            "cidade": cidade, "turma": grande, "curso": cursos[i % 2], "carga_horaria": cursos[i % 2].carga_horaria})
         criados += criado
 
     # situação, empresa, identidade e comprovante: só onde ainda não foram definidos (alunos já ajustados não mudam)
-    for i, aluno in enumerate(Aluno.objects.select_related("turma").order_by("id")):
+    ficticios = Aluno.objects.filter(turma__nome__in=[t[0] for t in TURMAS] + [NOME_TURMA_GRANDE], origem="manual")
+    for i, aluno in enumerate(ficticios.select_related("turma").order_by("id")):
         mudou = False
         if aluno.situacao == Aluno.Situacao.INSCRITO and aluno.turma.status == Turma.Status.CONCLUIDA:
             aluno.situacao, mudou = SITUACOES[i % len(SITUACOES)], True
@@ -179,6 +173,8 @@ def gerar_cursos_etapa_a(usuarios):
             aluno.empresa, mudou = EMPRESAS[i % len(EMPRESAS)], True
         if not aluno.identidade:
             aluno.identidade, aluno.identidade_orgao, mudou = f"{1000000 + i * 37811 % 8999999}", ORGAOS[i % len(ORGAOS)], True
+        if i % 11 == 10 and aluno.curso_id and not hasattr(aluno, "certificado"):
+            aluno.curso, aluno.carga_horaria, mudou = None, None, True        # "sem curso", para completar
         if mudou:
             aluno.save()
         if aluno.turma.status == Turma.Status.CONCLUIDA and i % 3 != 1 and not ComprovanteAluno.objects.filter(aluno=aluno).exists():

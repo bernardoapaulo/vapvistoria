@@ -597,7 +597,7 @@ class Empresa(PermissionRequiredMixin, View):
 
     def _tela(self, request, form, status=200):
         cfg = ConfiguracaoEmpresa.obter()
-        return render(request, self.template_name, {"form": form, "cfg": cfg, "tem_logo": bool(cfg.logo)}, status=status)
+        return render(request, self.template_name, {"form": form, "cfg": cfg, "tem_logo": bool(cfg.logo), "tem_assinatura": bool(cfg.assinatura_instrutor)}, status=status)
 
     def get(self, request):
         return self._tela(request, EmpresaForm(instance=ConfiguracaoEmpresa.obter()))

@@ -25,18 +25,12 @@
   <div class="cartao">
     <h2>Dados da turma</h2>
     <dl class="detalhes">
-      <div><dt>Curso</dt><dd>{{ object.curso_nome|default:"—" }}{% if object.tipo_curso %} · {{ object.get_tipo_curso_display }}{% endif %}</dd></div>
-      <div><dt>Dias do curso</dt><dd>{{ datas_texto|default:"—" }}</dd></div>
-      <div><dt>Horário das aulas</dt><dd>{{ object.horario_aulas|default:"—" }}</dd></div>
-      <div><dt>Horário das provas</dt><dd>{{ object.horario_provas|default:"—" }}</dd></div>
       <div><dt>Início</dt><dd>{{ object.data_inicio|date:"d/m/Y" }}{% if object.datas_aproximadas %} (aproximada){% endif %}</dd></div>
       <div><dt>Término</dt><dd>{{ object.data_termino|date:"d/m/Y"|default:"—" }}</dd></div>
-      <div><dt>Dias e horário</dt><dd>{{ object.dias_horario|default:"—" }}</dd></div>
-      <div><dt>Carga horária</dt><dd>{% if object.carga_horaria %}{{ object.carga_horaria }} h{% else %}—{% endif %}</dd></div>
+      <div><dt>Cursos dos alunos</dt><dd>{% for c in cursos_da_turma %}{{ c.nome }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</dd></div>
       <div><dt>Instrutor</dt><dd>{{ object.instrutor|default:"—" }}</dd></div>
-      <div><dt>Local</dt><dd>{{ object.local|default:"—" }}</dd></div>
       <div><dt>Vagas</dt><dd>{% if object.vagas %}{{ object.vagas }}{% if vagas_livres is not None %} ({{ vagas_livres }} livre{{ vagas_livres|pluralize }}){% endif %}{% else %}Sem limite definido{% endif %}</dd></div>
-      <div><dt>Alunos</dt><dd>{{ total_alunos }}</dd></div>
+      <div><dt>Alunos</dt><dd>{{ total_alunos }}{% if interessados %} ({{ interessados }} interessado{{ interessados|pluralize }}){% endif %}{% if sem_curso %} · <a href="{% url 'aluno_lista' %}?turma={{ object.pk }}&curso=sem">{{ sem_curso }} sem curso</a>{% endif %}</dd></div>
       <div><dt>Certificados</dt><dd>{{ com_certificado }} anexado{{ com_certificado|pluralize }}{% if pendentes %}, <span class="etiqueta etiqueta--pendente">{{ pendentes }} pendente{{ pendentes|pluralize }}</span>{% endif %}</dd></div>
       <div><dt>Criada por</dt><dd>{{ object.criado_por.get_username|default:"—" }} em {{ object.criado_em|date:"d/m/Y" }}</dd></div>
       <div><dt>Última alteração</dt><dd>{{ object.atualizado_em|date:"d/m/Y H:i" }}</dd></div>
@@ -53,13 +47,17 @@
       <form method="get" action="{% url 'turma_lista_presenca' object.pk %}" target="_blank" class="form-linha">
         {% if dias_do_curso|length > 1 %}
         <div class="campo"><label for="id_dia_presenca">Dia da lista de presença</label>
-          <select id="id_dia_presenca" name="dia">{% for valor, rotulo in dias_do_curso %}<option value="{{ valor }}">{{ rotulo }}</option>{% endfor %}</select></div>
+          <select id="id_dia_presenca" name="dia"><option value="">Período inteiro</option>{% for valor, rotulo in dias_do_curso %}<option value="{{ valor }}">{{ rotulo }}</option>{% endfor %}</select></div>
         {% endif %}
         <button type="submit" class="btn">Lista de presença</button>
       </form>
       <form method="get" action="{% url 'turma_oficio_aprovados' object.pk %}" target="_blank" class="form-linha">
         <div class="campo"><label for="id_data_oficio">Data do ofício</label>
           <input type="date" id="id_data_oficio" name="data" value="{{ hoje }}"></div>
+        <div class="campo"><label for="id_horario_aulas">Horário das aulas (opcional)</label>
+          <input type="text" id="id_horario_aulas" name="horario_aulas" maxlength="40" placeholder="08:00 às 17:30"></div>
+        <div class="campo"><label for="id_horario_provas">Horário das provas (opcional)</label>
+          <input type="text" id="id_horario_provas" name="horario_provas" maxlength="40" placeholder="17:40 às 18:30"></div>
         <button type="submit" class="btn btn--secundario"{% if not aprovados %} disabled aria-describedby="ajuda-aprovados"{% endif %}>Lista de aprovados</button>
         {% if not aprovados %}<span id="ajuda-aprovados" class="campo__ajuda">Marque ao menos um aluno como Aprovado.</span>{% endif %}
       </form>
@@ -86,11 +84,12 @@
     {% if alunos %}
     <div class="tabela-wrap">
     <table class="responsiva">
-      <thead><tr><th>Aluno</th><th>Situação</th><th>Empresa</th><th>Celular</th>{% if pode_comprovante %}<th>Comprovante</th>{% endif %}<th>Certificado</th>{% if pode_mover %}<th>Mover para outra turma</th>{% endif %}</tr></thead>
+      <thead><tr><th>Aluno</th><th>Curso</th><th>Situação</th><th>Empresa</th><th>Celular</th>{% if pode_comprovante %}<th>Comprovante</th>{% endif %}<th>Certificado</th>{% if pode_mover %}<th>Mover para outra turma</th>{% endif %}</tr></thead>
       <tbody>
         {% for a in alunos %}
         <tr>
           <td data-rotulo="Aluno"><a href="{{ a.get_absolute_url }}"><strong>{{ a.nome }}</strong></a></td>
+          <td data-rotulo="Curso">{% if a.curso %}{{ a.curso.nome }}{% if a.carga_horaria %} ({{ a.carga_horaria }} h){% endif %}{% else %}<span class="etiqueta etiqueta--pendente">Sem curso</span>{% endif %}</td>
           <td data-rotulo="Situação"><span class="etiqueta etiqueta--sit-{{ a.situacao }}">{{ a.get_situacao_display }}</span></td>
           <td data-rotulo="Empresa">{{ a.empresa|default:"—" }}</td>
           <td data-rotulo="Celular">{{ a.celular|default:"—" }}</td>
@@ -102,6 +101,7 @@
           </td>
           {% endif %}
           <td data-rotulo="Certificado">
+            {% if pode_emitir and not a.bloqueio_certificado %}<a class="btn btn--pequeno" href="{% url 'aluno_certificado_gerar' a.pk %}">Gerar PDF</a>{% endif %}
             {% if a.certificado %}
               <span class="etiqueta etiqueta--ativo">Anexado</span>
               {% if pode_baixar %}

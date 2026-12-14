@@ -38,7 +38,6 @@ class TurmaLista(PermissaoCrudMixin, ListView):
             etiquetas=self.filtro.etiquetas(), total_filtros=self.filtro.total_ativos,
             status_opcoes=Turma.Status.choices, ordens=FiltroTurma.ORDENS,
             cursos=TipoServico.objects.filter(categoria="capacitacao").order_by("nome").only("id", "nome"),
-            instrutores=list(Turma.objects.exclude(instrutor="").values_list("instrutor", flat=True).distinct().order_by("instrutor")),
         )
         return ctx
 
@@ -48,12 +47,12 @@ class TurmaDetalhe(DetalheCrud):
     template_name = "cadastros/turma_detalhe.html"
 
     def get_queryset(self):
-        return Turma.objects.select_related("curso", "criado_por")
+        return Turma.objects.select_related("criado_por")
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         u = self.request.user
-        todos = list(self.object.alunos.select_related("certificado", "comprovante").order_by("nome"))
+        todos = list(self.object.alunos.select_related("certificado", "comprovante", "curso").order_by("nome"))
         com_certificado = sum(1 for a in todos if hasattr(a, "certificado"))
         # Filtros da lista da turma (situação e comprovante); os totais continuam sendo da turma inteira.
         situacao = self.request.GET.get("situacao", "")
@@ -71,7 +70,9 @@ class TurmaDetalhe(DetalheCrud):
             situacoes=Aluno.Situacao.choices, f_situacao=situacao, f_comprovante=comprovante,
             sem_comprovante=sum(1 for a in todos if not a.tem_comprovante),
             dias_do_curso=[(d.isoformat(), f"{d:%d/%m/%Y}") for d in dias],
-            datas_texto=cursos.dias_por_extenso(dias) if dias else "",
+            cursos_da_turma=cursos.cursos_dos_alunos(todos),
+            sem_curso=sum(1 for a in todos if not a.curso_id),
+            interessados=sum(1 for a in todos if a.situacao == Aluno.Situacao.INTERESSADO),
             pode_emitir=u.has_perm("cadastros.emitir_documento_turma"),
             pode_comprovante=u.has_perm("cadastros.anexar_comprovante"),
             hoje=timezone.localdate().isoformat(),
@@ -211,11 +212,13 @@ class TurmaListaPresenca(_DocumentoDaTurma):
         from . import cursos, pdfs_turma
         dias = cursos.datas_da_turma(turma)
         pedido = cursos.ler_datas(request.GET.get("dia", ""))
-        dia = pedido[0] if pedido else (dias[0] if dias else turma.data_inicio)
+        dia = pedido[0] if pedido else None          # sem dia escolhido: o período inteiro no cabeçalho
         alunos = cursos.alunos_ativos(turma)
         agora = timezone.localtime()
         pdf = pdfs_turma.gerar_lista_presenca(turma, alunos, dia, cfg, agora)
-        return self.entregar(request, turma, pdf, f"lista-de-presenca-turma-{turma.pk}-{dia:%Y%m%d}.pdf", f"dia {dia:%d/%m/%Y}", len(alunos))
+        referencia = dia or (dias[0] if dias else turma.data_inicio)
+        detalhe = f"dia {dia:%d/%m/%Y}" if dia else "período inteiro"
+        return self.entregar(request, turma, pdf, f"lista-de-presenca-turma-{turma.pk}-{referencia:%Y%m%d}.pdf", detalhe, len(alunos))
 
 
 class TurmaOficioAprovados(_DocumentoDaTurma):
@@ -230,5 +233,7 @@ class TurmaOficioAprovados(_DocumentoDaTurma):
             messages.error(request, "Nenhum aluno com a situação Aprovado nesta turma. Marque a situação dos alunos antes de emitir.")
             return None
         agora = timezone.localtime()
-        pdf = pdfs_turma.gerar_oficio_aprovados(turma, alunos, data, cfg, agora)
+        pdf = pdfs_turma.gerar_oficio_aprovados(
+            turma, alunos, data, cfg, agora,
+            horario_aulas=request.GET.get("horario_aulas", "")[:40], horario_provas=request.GET.get("horario_provas", "")[:40])
         return self.entregar(request, turma, pdf, f"oficio-aprovados-turma-{turma.pk}.pdf", f"data do ofício {data:%d/%m/%Y}", len(alunos))

@@ -32,7 +32,12 @@ class ServicoDetalhe(DetalheCrud):
 
 # Criar/editar/excluir exigem as permissões add/change/delete,
 # que só o grupo Administrador possui.
-class ServicoCriar(CriarCrud):
+class _ComUsuario:
+    def get_form_kwargs(self):
+        return {**super().get_form_kwargs(), "usuario": self.request.user}
+
+
+class ServicoCriar(_ComUsuario, CriarCrud):
     model = TipoServico
     form_class = TipoServicoForm
     extra_context = {"titulo": "Novo tipo de serviço", "url_voltar": reverse_lazy("servico_lista")}
@@ -42,7 +47,7 @@ class ServicoCriar(CriarCrud):
         return super().form_valid(form)
 
 
-class ServicoEditar(EditarCrud):
+class ServicoEditar(_ComUsuario, EditarCrud):
     model = TipoServico
     form_class = TipoServicoForm
     extra_context = {"titulo": "Editar tipo de serviço"}

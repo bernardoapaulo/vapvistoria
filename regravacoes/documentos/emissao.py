@@ -60,7 +60,9 @@ def exigencias(r, tipo, cfg=None):
 
 # ---------- Dados dos documentos ----------
 def _empresa(cfg):
-    return {"razao_social": cfg.razao_social, "cnpj": cfg.cnpj, "endereco": cfg.endereco, "telefones": cfg.telefones,
+    # o e-mail vai junto dos telefones (só quando preenchido, para não mudar documentos de quem não o informou)
+    telefones = cfg.telefones + (f" · E-mail: {cfg.email}" if cfg.email else "")
+    return {"razao_social": cfg.razao_social, "cnpj": cfg.cnpj, "endereco": cfg.endereco, "telefones": telefones,
             "cidade": cfg.cidade, "rodape": cfg.rodape}
 
 

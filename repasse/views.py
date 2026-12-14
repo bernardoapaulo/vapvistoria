@@ -87,7 +87,8 @@ def _responder_pdf(request, grupos, dados, filtro_texto=""):
     if len(grupos) > regras.LIMITE_PLACAS_PDF:
         return None
     cfg = ConfiguracaoEmpresa.obter()
-    empresa = {"razao_social": cfg.razao_social, "cnpj": cfg.cnpj, "endereco": cfg.endereco}
+    contato = " · ".join(x for x in (f"Tel.: {cfg.telefones}" if cfg.telefones else "", f"E-mail: {cfg.email}" if cfg.email else "") if x)
+    empresa = {"razao_social": cfg.razao_social, "cnpj": cfg.cnpj, "endereco": cfg.endereco, "contato": contato}
     pdf = exportacao.pdf_por_placa(grupos, regras.totais_dos_grupos(grupos), empresa, bytes(cfg.logo) if cfg.logo else None,
                                    _periodo_texto(dados, grupos), timezone.localtime(), filtro_texto)
     auditar(RegistroAuditoria.Entidade.REPASSE, 0, "pdf_emitido",

@@ -90,7 +90,9 @@ class GravacaoTest(BaseImportacao):
         self.gravar()
         self.assertEqual((Turma.objects.count(), Aluno.objects.count()), (3, 3))
         turma = Turma.objects.get(nome="Turma 05 e 06 (09/2025) - Reciclagem")
-        self.assertEqual((turma.data_inicio, turma.data_termino, turma.carga_horaria, turma.origem), (date(2025, 9, 5), date(2025, 9, 6), 10, Origem.IMPORTADO))
+        self.assertEqual((turma.data_inicio, turma.data_termino, turma.carga_horaria, turma.origem), (date(2025, 9, 5), date(2025, 9, 6), None, Origem.IMPORTADO))
+        do_curso = turma.alunos.select_related("curso")          # curso e carga agora ficam no aluno
+        self.assertEqual({(a.curso.nome, a.carga_horaria) for a in do_curso}, {("Reciclagem em Vistoria Veicular", 10)})
         self.assertEqual((turma.status, turma.datas_aproximadas, turma.provisoria), ("concluida", False, False))
         self.assertEqual(turma.importado_em, date.today())
         self.assertTrue(all(a.origem == Origem.IMPORTADO and a.importado_em for a in Aluno.objects.all()))

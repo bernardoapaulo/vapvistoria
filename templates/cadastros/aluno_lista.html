@@ -11,6 +11,13 @@
   </div>
   {% include "partials/abas_alunos.html" with aba="alunos" %}
 
+  {% if sem_curso %}
+    <div class="aviso aviso--revisar" role="status">
+      <p><strong>{{ sem_curso }} aluno{{ sem_curso|pluralize }} sem curso.</strong> Abra cada um e escolha o curso.
+        <a href="?curso=sem">Ver esses alunos</a></p>
+    </div>
+  {% endif %}
+
   {% if sem_turma %}
     <div class="aviso aviso--revisar" role="status">
       <p><strong>{{ sem_turma }} aluno{{ sem_turma|pluralize }} sem turma definida.</strong>
@@ -31,12 +38,12 @@
         <div class="campo"><label for="f-status">Status da turma</label>
           <select id="f-status" name="status_turma"><option value="">Todos</option>
             {% for v, r in status_opcoes %}<option value="{{ v }}" {% if v == f.status_turma %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
-        <div class="campo"><label for="f-cidade">Cidade</label>
-          <select id="f-cidade" name="cidade"><option value="">Todas</option>
-            {% for c in cidades %}<option value="{{ c }}" {% if c == f.cidade %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
-        <div class="campo"><label for="f-bairro">Bairro</label>
-          <select id="f-bairro" name="bairro"><option value="">Todos</option>
-            {% for b in bairros %}<option value="{{ b }}" {% if b == f.bairro %}selected{% endif %}>{{ b }}</option>{% endfor %}</select></div>
+        <div class="campo"><label for="f-curso">Curso</label>
+          <select id="f-curso" name="curso"><option value="">Todos</option>
+            {% for v, r in cursos %}<option value="{{ v }}" {% if v == f.curso %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+        <div class="campo"><label for="f-situacao">Situação na turma</label>
+          <select id="f-situacao" name="situacao"><option value="">Todas</option>
+            {% for v, r in situacoes %}<option value="{{ v }}" {% if v == f.situacao %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
         <div class="campo"><label for="f-certificado">Certificado</label>
           <select id="f-certificado" name="certificado"><option value="">Todos</option>
             <option value="com" {% if f.certificado == "com" %}selected{% endif %}>Com certificado</option>
@@ -57,19 +64,34 @@
     </form>
   </details>
 
+  {% if pode_ver_cpf %}
+  <form method="post" action="{% url 'aluno_filtro_cpf' %}" class="cartao form-linha" aria-label="Procurar por CPF">{% csrf_token %}
+    <input type="hidden" name="voltar" value="{{ request.path }}{% if querystring %}?{{ querystring }}{% endif %}">
+    <div class="campo"><label for="f-cpf">CPF</label>
+      <input id="f-cpf" type="text" name="cpf" inputmode="numeric" autocomplete="off" maxlength="14" value="{{ filtro_cpf }}"
+             placeholder="Com ou sem pontos; pode ser só um pedaço"></div>
+    <button type="submit" class="btn btn--secundario">Procurar CPF</button>
+    {% if filtro_cpf %}<button type="submit" class="btn btn--secundario" name="cpf" value="" data-limpar-cpf>Limpar CPF</button>
+      <span class="etiqueta etiqueta--ativo">Filtrando por CPF</span>{% endif %}
+  </form>
+  {% endif %}
+
   {% include "partials/etiquetas_filtros.html" with total=paginator.count limpar="?" %}
 
   <div class="cartao tabela-wrap">
     {% if object_list %}
     <table class="responsiva">
-      <thead><tr><th>Nome</th><th>Celular</th><th>Cidade / bairro</th><th>Turma</th><th>Certificado</th><th></th></tr></thead>
+      <thead><tr><th>Nome</th>{% if pode_ver_cpf %}<th>CPF</th>{% endif %}<th>Celular</th><th>Cidade / bairro</th><th>Turma</th><th>Curso</th><th>Situação</th><th>Certificado</th><th></th></tr></thead>
       <tbody>
         {% for a in object_list %}
         <tr>
           <td data-rotulo="Nome"><strong>{{ a.nome }}</strong></td>
+          {% if pode_ver_cpf %}<td data-rotulo="CPF">{{ a.cpf|default:"—" }}</td>{% endif %}
           <td data-rotulo="Celular">{{ a.celular }}</td>
           <td data-rotulo="Cidade / bairro">{{ a.cidade|default:"—" }}{% if a.bairro %} / {{ a.bairro }}{% endif %}</td>
           <td data-rotulo="Turma">{{ a.turma.nome }} <span class="etiqueta etiqueta--turma-{{ a.turma.status }}">{{ a.turma.get_status_display }}</span></td>
+          <td data-rotulo="Curso">{{ a.curso.nome|default:"—" }}</td>
+          <td data-rotulo="Situação"><span class="etiqueta etiqueta--sit-{{ a.situacao }}">{{ a.get_situacao_display }}</span></td>
           <td data-rotulo="Certificado">
             {% if a.certificado %}
               <span class="etiqueta etiqueta--ativo">Anexado</span>
