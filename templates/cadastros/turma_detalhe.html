@@ -77,14 +77,19 @@
           <option value="anexado"{% if f_comprovante == "anexado" %} selected{% endif %}>Anexado</option>
           <option value="pendente"{% if f_comprovante == "pendente" %} selected{% endif %}>Pendente</option></select></div>
       {% endif %}
+      {% if pode_comprovante %}
+      <div class="campo"><label for="f_pagamento">Pagamento do curso</label>
+        <select id="f_pagamento" name="pagamento"><option value="">Todos</option>
+          {% for valor, rotulo in pagamento_opcoes %}<option value="{{ valor }}"{% if f_pagamento == valor %} selected{% endif %}>{{ rotulo }}</option>{% endfor %}</select></div>
+      {% endif %}
       <button type="submit" class="btn btn--secundario">Filtrar</button>
-      {% if f_situacao or f_comprovante %}<a class="btn btn--secundario" href="{{ object.get_absolute_url }}">Limpar</a>{% endif %}
+      {% if f_situacao or f_comprovante or f_pagamento %}<a class="btn btn--secundario" href="{{ object.get_absolute_url }}">Limpar</a>{% endif %}
     </form>
-    {% if f_situacao or f_comprovante %}<p class="campo__ajuda">Mostrando {{ total_filtrado }} de {{ total_alunos }} aluno{{ total_alunos|pluralize }}.</p>{% endif %}
+    {% if f_situacao or f_comprovante or f_pagamento %}<p class="campo__ajuda">Mostrando {{ total_filtrado }} de {{ total_alunos }} aluno{{ total_alunos|pluralize }}.</p>{% endif %}
     {% if alunos %}
     <div class="tabela-wrap">
     <table class="responsiva">
-      <thead><tr><th>Aluno</th><th>Curso</th><th>Situação</th><th>Empresa</th><th>Celular</th>{% if pode_comprovante %}<th>Comprovante</th>{% endif %}<th>Certificado</th>{% if pode_mover %}<th>Mover para outra turma</th>{% endif %}</tr></thead>
+      <thead><tr><th>Aluno</th><th>Curso</th><th>Situação</th><th>Empresa</th><th>Celular</th>{% if pode_comprovante %}<th>Valor</th><th>Pagamento</th><th>Comprovante</th>{% endif %}<th>Certificado</th>{% if pode_mover %}<th>Mover para outra turma</th>{% endif %}</tr></thead>
       <tbody>
         {% for a in alunos %}
         <tr>
@@ -94,10 +99,14 @@
           <td data-rotulo="Empresa">{{ a.empresa|default:"—" }}</td>
           <td data-rotulo="Celular">{{ a.celular|default:"—" }}</td>
           {% if pode_comprovante %}
+          <td data-rotulo="Valor">{% if a.valor_curso is None or not a.cobranca_ativa %}—{% elif a.valor_curso == 0 %}Cortesia{% else %}R$ {{ a.valor_curso|floatformat:2 }}{% endif %}</td>
+          <td data-rotulo="Pagamento"><span class="etiqueta etiqueta--pag-{{ a.pagamento_chave }}">{{ a.pagamento_texto }}</span></td>
           <td data-rotulo="Comprovante">
             {% if a.tem_comprovante %}<span class="etiqueta etiqueta--ativo">Anexado</span>
             {% else %}<span class="etiqueta etiqueta--pendente">Pendente</span>
-              <a class="btn btn--secundario btn--pequeno" href="{% url 'aluno_comprovante_anexar' a.pk %}">Anexar</a>{% endif %}
+              {% if a.pagamento_chave == "a_receber" and pode_pagar %}
+                <button type="button" class="btn btn--secundario btn--pequeno" data-pagamento-curso data-url="{% url 'aluno_comprovante_anexar' a.pk %}" data-quem="{{ a.nome }} · {{ object.nome }}" data-valor="R$ {{ a.valor_curso|floatformat:2 }}">Anexar</button>
+              {% else %}<a class="btn btn--secundario btn--pequeno" href="{% url 'aluno_comprovante_anexar' a.pk %}">Anexar</a>{% endif %}{% endif %}
           </td>
           {% endif %}
           <td data-rotulo="Certificado">
@@ -152,8 +161,10 @@
     </form>
   </div>
   {% endif %}
+  {% if pode_comprovante %}{% include "cadastros/dialogo_pagamento_curso.html" with formas=pagamento_formas %}{% endif %}
 {% endblock %}
 {% block scripts %}
   <script src="{% static 'js/vap_form.js' %}"></script>
   <script src="{% static 'js/turma_detalhe.js' %}"></script>
+  {% if pode_comprovante %}{% include "partials/pagamento_curso_scripts.html" %}{% endif %}
 {% endblock %}

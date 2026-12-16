@@ -18,6 +18,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from cadastros.models import Cliente
+from contas.historico_base import HistoricoBase
 from cadastros.validators import normalizar_placa, validar_placa
 from atendimentos.models import Atendimento
 from financeiro.models import Auditavel
@@ -296,8 +297,8 @@ class FotoVip(models.Model):
         return f"{self.get_momento_display()} - {self.get_posicao_display()} ({self.registro})"
 
 
-class HistoricoVip(models.Model):
-    """Registro automático de cada mudança importante (padrão do histórico dos Atendimentos)."""
+class HistoricoVip(HistoricoBase):
+    """Registro automático de cada mudança importante (base comum com o histórico do aluno: contas/historico_base.py)."""
 
     class Tipo(models.TextChoices):
         CRIACAO = "criacao", "Criação"
@@ -309,17 +310,8 @@ class HistoricoVip(models.Model):
 
     registro = models.ForeignKey(RegistroVip, on_delete=models.CASCADE, related_name="historico")
     tipo = models.CharField("tipo", max_length=12, choices=Tipo.choices)
-    valor_anterior = models.CharField("de", max_length=300, blank=True)
-    valor_novo = models.CharField("para", max_length=300)
-    usuario = models.ForeignKey(
-        settings.AUTH_USER_MODEL, verbose_name="usuário", null=True, blank=True,
-        on_delete=models.SET_NULL, related_name="+")
-    data_hora = models.DateTimeField("data e hora", default=timezone.now)
 
-    class Meta:
+    class Meta(HistoricoBase.Meta):
+        abstract = False
         verbose_name = "histórico VIP/Preparação"
         verbose_name_plural = "históricos VIP/Preparação"
-        ordering = ["data_hora", "id"]
-
-    def __str__(self):
-        return f"{self.get_tipo_display()}: {self.valor_anterior} -> {self.valor_novo}"

@@ -23,6 +23,25 @@
   </section>
   {% endif %}
 
+  {% if caixas.devedores_cursos and caixas.devedores_cursos.quantidade %}
+  <section class="cartao" aria-labelledby="titulo-devedores-cursos">
+    <div class="cabecalho-pagina">
+      <h2 id="titulo-devedores-cursos">Alunos devendo curso</h2>
+      <a class="btn btn--secundario btn--pequeno" href="{% url 'devedores' %}#devedores-cursos">Ver todos</a>
+    </div>
+    <div class="indicadores">
+      <div class="indicador indicador--saida"><span class="indicador__titulo">Total devido (cursos)</span><strong>{{ caixas.devedores_cursos.total_geral|moeda }}</strong></div>
+      <div class="indicador"><span class="indicador__titulo">Alunos devendo</span><strong>{{ caixas.devedores_cursos.quantidade }}</strong></div>
+    </div>
+    <div class="tabela-wrap">
+      {% include "cadastros/devedores_cursos.html" with linhas=caixas.devedores_cursos.linhas pode_pagar=caixas.pode_pagar_curso %}
+    </div>
+    {% if caixas.devedores_cursos.quantidade > caixas.devedores_cursos.mostrando %}
+      <p class="campo__ajuda">Mostrando {{ caixas.devedores_cursos.mostrando }} de {{ caixas.devedores_cursos.quantidade }} alunos (os mais antigos). <a href="{% url 'devedores' %}#devedores-cursos">Ver todos</a>.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
   <div class="indicadores">
     {% if caixas.a_receber %}<a class="indicador" href="{% url 'contas_receber' %}"><span class="indicador__titulo">A Receber</span><strong>{{ caixas.a_receber.total|moeda }}</strong>{{ caixas.a_receber.quantidade }} serviço{{ caixas.a_receber.quantidade|pluralize }} concluído{{ caixas.a_receber.quantidade|pluralize }}, não pago{{ caixas.a_receber.quantidade|pluralize }}{% if caixas.a_receber.atrasado %} · {{ caixas.a_receber.atrasado|moeda }} atrasado{% endif %}</a>{% endif %}
     {% if caixas.a_repassar %}<a class="indicador" href="{% url 'repasses_a_pagar' %}"><span class="indicador__titulo">A Repassar (terceiros)</span><strong>{{ caixas.a_repassar.total|moeda }}</strong>pequenos reparos: parte da empresa terceirizada</a>{% endif %}
@@ -131,5 +150,6 @@
     </div>
   </div>
   {% if caixas.pode_receber %}{% include "partials/ciclo_dialogos.html" with formas=formas hoje=hoje %}{% endif %}
+  {% if caixas.pode_pagar_curso %}{% include "cadastros/dialogo_pagamento_curso.html" with formas=formas hoje=hoje %}{% endif %}
 {% endblock %}
-{% block scripts %}{% if caixas.pode_receber %}{% include "partials/ciclo_scripts.html" %}{% endif %}{% endblock %}
+{% block scripts %}{% if caixas.pode_receber %}{% include "partials/ciclo_scripts.html" %}{% endif %}{% if caixas.pode_pagar_curso %}{% include "partials/pagamento_curso_scripts.html" with sem_vip_comum=caixas.pode_receber %}{% endif %}{% endblock %}

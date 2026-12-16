@@ -77,6 +77,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "contas.historico_base.UsuarioAtualMiddleware",   # quem fez a mudança, para o histórico (inclusive fora das telas)
     "contas.acesso.AcessoPorModuloMiddleware",   # barra módulos ocultos do perfil (ver contas/permissoes.py)
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",

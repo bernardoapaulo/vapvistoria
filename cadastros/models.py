@@ -1,4 +1,5 @@
 from datetime import date
+from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -9,6 +10,7 @@ from django.dispatch import receiver
 from django.urls import reverse
 from django.utils import timezone
 
+from contas.historico_base import HistoricoBase
 from vip_preparacao.armazenamento import armazenamento_documentos, armazenamento_fotos
 
 from . import textos
@@ -204,6 +206,22 @@ class Aluno(models.Model):
     origem = models.CharField("origem do cadastro", max_length=10, choices=Origem.choices, default=Origem.MANUAL, editable=False)
     importado_em = models.DateField("data da importação", null=True, blank=True, editable=False)
 
+    # Cobrança do curso. O valor é COPIADO do curso no cadastro (mudar o preço do serviço depois não altera o aluno).
+    # Só o Administrador altera. Zero (cortesia) não gera recebimento nem devedor.
+    valor_curso = models.DecimalField(
+        "valor do curso (R$)", max_digits=10, decimal_places=2, null=True, blank=True,
+        validators=[MinValueValidator(Decimal("0.00"), "O valor não pode ser negativo.")],
+        help_text="Vem do curso. Altere só para dar desconto; zero = cortesia (sem cobrança).")
+    # Alunos que já existiam antes da cobrança no sistema ficam FALSE (a migração só cria a coluna com esse padrão do banco):
+    # foram pagos e controlados fora do sistema. Cadastros novos nascem TRUE.
+    cobranca_ativa = models.BooleanField(
+        "cobrar no sistema", default=True, db_default=False,
+        help_text="Desmarcado = histórico: o curso foi pago e controlado fora do sistema (não vira devedor nem recebimento).")
+    # O serviço de capacitação que carrega o recebimento deste aluno (criado só quando o pagamento é registrado).
+    atendimento_curso = models.OneToOneField(
+        "atendimentos.Atendimento", verbose_name="atendimento do curso", null=True, blank=True, editable=False,
+        on_delete=models.SET_NULL, related_name="aluno_do_curso")
+
     # Documentos (PDF, JPG ou PNG, até 5 MB). Opcionais: podem ser anexados depois.
     foto = models.FileField(
         "foto do aluno", upload_to=CaminhoUpload("fotos"), storage=armazenamento_documentos, blank=True, validators=[validar_foto],
@@ -235,6 +253,7 @@ class Aluno(models.Model):
             ("baixar_certificado", "Pode baixar certificados de alunos"),
             ("exportar_alunos", "Pode exportar a lista de alunos em CSV"),
             ("anexar_comprovante", "Pode anexar, trocar, remover e baixar o comprovante de pagamento do aluno"),
+            ("ver_historico_aluno", "Pode ver o histórico de movimentações do aluno"),
         ]
 
     def __str__(self):
@@ -261,6 +280,17 @@ class Aluno(models.Model):
         return mascarar_cpf_cnpj(self.cpf) if self.cpf else ""
 
     @property
+    def pagamento_curso(self):
+        """Chave da situação do pagamento do curso: "pago", "a_receber" ou "sem_cobranca" (ver cadastros/cobranca.py)."""
+        from . import cobranca
+        return cobranca.situacao(self)
+
+    @property
+    def pagamento_curso_texto(self):
+        from . import cobranca
+        return cobranca.TEXTOS[cobranca.situacao(self)]
+
+    @property
     def situacao_documentos(self):
         """Lista de (campo, rótulo, enviado?) para mostrar o que falta anexar."""
         return [(campo, rotulo, bool(getattr(self, campo))) for campo, rotulo in self.DOCUMENTOS]
@@ -275,6 +305,12 @@ class Aluno(models.Model):
             self.cpf = formatar_cpf(self.cpf)
         if self.cep:
             self.cep = formatar_cep(self.cep)
+
+    def save(self, *args, **kwargs):
+        # Cadastro novo com cobrança: o valor do curso é copiado do serviço (vale para tela, importação e comandos).
+        if self._state.adding and self.cobranca_ativa and self.valor_curso is None and self.curso_id:
+            self.valor_curso = self.curso.valor_padrao
+        super().save(*args, **kwargs)
 
 
 @receiver(post_delete, sender=Aluno)
@@ -391,6 +427,34 @@ class HistoricoComprovante(models.Model):
         verbose_name = "histórico de comprovante"
         verbose_name_plural = "históricos de comprovantes"
         ordering = ["-data_hora", "-id"]
+
+
+class HistoricoAluno(HistoricoBase):
+    """
+    Linha do tempo do aluno (a mesma base do Vip/Preparação). Só se acrescenta e acompanha o aluno entre turmas.
+    NUNCA guarda CPF nem RG (só "CPF alterado"), nem nome de arquivo.
+    """
+
+    class Tipo(models.TextChoices):
+        INICIO = "inicio", "Histórico iniciado"
+        CADASTRO = "cadastro", "Cadastro"
+        IMPORTACAO = "importacao", "Importação"
+        EDICAO = "edicao", "Edição"
+        SITUACAO = "situacao", "Situação na turma"
+        TURMA = "turma", "Turma"
+        COMPROVANTE = "comprovante", "Comprovante"
+        PAGAMENTO = "pagamento", "Pagamento"
+        CERTIFICADO = "certificado", "Certificado"
+        LISTA = "lista", "Lista da turma"
+
+    aluno = models.ForeignKey(Aluno, on_delete=models.CASCADE, related_name="historico")
+    tipo = models.CharField("tipo", max_length=12, choices=Tipo.choices)
+
+    class Meta(HistoricoBase.Meta):
+        abstract = False
+        verbose_name = "histórico do aluno"
+        verbose_name_plural = "históricos dos alunos"
+        indexes = [models.Index(fields=["aluno", "-data_hora"])]
 
 
 class EmissaoDocumento(models.Model):

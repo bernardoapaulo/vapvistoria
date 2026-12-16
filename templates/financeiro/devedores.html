@@ -32,8 +32,18 @@
     {% include "financeiro/devedores_tabela.html" with linhas=devedores %}
   </div>
   {% include "partials/paginacao.html" %}
+
+  {% if pode_ver_cursos and cursos_quantidade %}
+  <section id="devedores-cursos" class="cartao" aria-labelledby="titulo-devedores-cursos">
+    <h2 id="titulo-devedores-cursos">Alunos devendo curso ({{ cursos_quantidade }})</h2>
+    <p class="campo__ajuda">Alunos cadastrados com cobrança no sistema que ainda não pagaram o curso (sem comprovante anexado). Os alunos antigos, já pagos fora do sistema, não entram. "Atrasado": a turma já terminou. Total devido em cursos: <strong>{{ cursos_total|moeda }}</strong>.</p>
+    <div class="tabela-wrap">{% include "cadastros/devedores_cursos.html" with linhas=cursos_linhas pode_pagar=pode_receber %}</div>
+  </section>
+  {% endif %}
+  {% if pode_receber %}{% include "cadastros/dialogo_pagamento_curso.html" with formas=formas hoje=hoje %}{% endif %}
   {% if pode_receber %}{% include "partials/ciclo_dialogos.html" with formas=formas hoje=hoje %}{% endif %}
 {% endblock %}
 {% block scripts %}
   {% include "partials/ciclo_scripts.html" %}
+  {% if pode_receber %}{% include "partials/pagamento_curso_scripts.html" with sem_vip_comum=True %}{% endif %}
 {% endblock %}

@@ -11,11 +11,12 @@ from django.views import View
 from django.views.generic import ListView
 
 from .crud import CriarCrud, DetalheCrud, EditarCrud, ExcluirCrud, PermissaoCrudMixin
-from . import comprovantes, cursos
+from . import cobranca, comprovantes, cursos, historico_aluno
 from .filtros import FiltroTurma, turmas_com_contagens, turmas_filtradas
 from .forms import TurmaForm
-from .models import Aluno, Turma
+from .models import Aluno, HistoricoAluno, Turma
 from .views import aviso_de_vagas
+from financeiro.models import FormaPagamento
 from servicos.models import TipoServico
 
 
@@ -52,22 +53,29 @@ class TurmaDetalhe(DetalheCrud):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         u = self.request.user
-        todos = list(self.object.alunos.select_related("certificado", "comprovante", "curso").order_by("nome"))
+        todos = list(self.object.alunos.select_related("certificado", "comprovante", "curso", "atendimento_curso").order_by("nome"))
         com_certificado = sum(1 for a in todos if hasattr(a, "certificado"))
         # Filtros da lista da turma (situação e comprovante); os totais continuam sendo da turma inteira.
         situacao = self.request.GET.get("situacao", "")
         comprovante = self.request.GET.get("comprovante", "")
+        pagamento = self.request.GET.get("pagamento", "")
+        for a in todos:
+            a.pagamento_chave = cobranca.situacao(a)
         alunos = [a for a in todos
                   if (not situacao or a.situacao == situacao)
-                  and (comprovante not in ("anexado", "pendente") or a.tem_comprovante == (comprovante == "anexado"))]
+                  and (comprovante not in ("anexado", "pendente") or a.tem_comprovante == (comprovante == "anexado"))
+                  and (pagamento not in cobranca.TEXTOS or a.pagamento_chave == pagamento)]
         for a in alunos:
             a.bloqueio_certificado = comprovantes.motivo_bloqueio_certificado(a)
+            a.pagamento_texto = cobranca.TEXTOS[a.pagamento_chave]
         dias = cursos.datas_da_turma(self.object)
         vagas = self.object.vagas
         ctx.update(
             alunos=alunos, total_alunos=len(todos), total_filtrado=len(alunos), com_certificado=com_certificado,
             pendentes=len(todos) - com_certificado,
-            situacoes=Aluno.Situacao.choices, f_situacao=situacao, f_comprovante=comprovante,
+            situacoes=Aluno.Situacao.choices, f_situacao=situacao, f_comprovante=comprovante, f_pagamento=pagamento,
+            pagamento_opcoes=list(cobranca.TEXTOS.items()), pagamento_formas=FormaPagamento.choices,
+            pode_pagar=u.has_perm("financeiro.add_recebimento"),
             sem_comprovante=sum(1 for a in todos if not a.tem_comprovante),
             dias_do_curso=[(d.isoformat(), f"{d:%d/%m/%Y}") for d in dias],
             cursos_da_turma=cursos.cursos_dos_alunos(todos),
@@ -215,6 +223,8 @@ class TurmaListaPresenca(_DocumentoDaTurma):
         dia = pedido[0] if pedido else None          # sem dia escolhido: o período inteiro no cabeçalho
         alunos = cursos.alunos_ativos(turma)
         agora = timezone.localtime()
+        historico_aluno.registrar_varios(
+            alunos, HistoricoAluno.Tipo.LISTA, f"Entrou na lista de presença da turma {turma.nome}", request.user)
         pdf = pdfs_turma.gerar_lista_presenca(turma, alunos, dia, cfg, agora)
         referencia = dia or (dias[0] if dias else turma.data_inicio)
         detalhe = f"dia {dia:%d/%m/%Y}" if dia else "período inteiro"
@@ -233,6 +243,8 @@ class TurmaOficioAprovados(_DocumentoDaTurma):
             messages.error(request, "Nenhum aluno com a situação Aprovado nesta turma. Marque a situação dos alunos antes de emitir.")
             return None
         agora = timezone.localtime()
+        historico_aluno.registrar_varios(
+            alunos, HistoricoAluno.Tipo.LISTA, f"Entrou na lista de aprovados da turma {turma.nome}", request.user)
         pdf = pdfs_turma.gerar_oficio_aprovados(
             turma, alunos, data, cfg, agora,
             horario_aulas=request.GET.get("horario_aulas", "")[:40], horario_provas=request.GET.get("horario_provas", "")[:40])

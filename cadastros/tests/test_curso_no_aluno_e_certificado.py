@@ -165,8 +165,9 @@ class CertificadoTest(Base):
         for trecho in ("CERTIFICADO", "Centro de Teste Ltda", "11.222.333/0001-81", "Aluna Fictícia de Teste", "111.444.777-35",
                        "RG: 1234567", "RECICLAGEM EM VISTORIA VEICULAR", "no período de 28 e 29 de novembro de 2026",
                        "com carga horária de 10h", "Cidade Teste - UF, 29 de novembro de 2026", "Instrutor de Teste",
-                       "Esp. Teste", "Candidato", "curso de identificação veicular"):
+                       "Esp. Teste", "curso de identificação veicular"):
             self.assertIn(trecho, frente)
+        self.assertNotIn("Candidato", frente)          # o aluno não assina o certificado
         self.assertIn("CONTEÚDO PROGRAMÁTICO", verso)
         self.assertIn("Item de teste", verso)
         self.gerar(aluno)

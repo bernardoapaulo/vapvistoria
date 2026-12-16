@@ -192,6 +192,11 @@ class Devedores(ModuloFinanceiro, ListView):
             "pode_receber": self.request.user.has_perm("financeiro.add_recebimento"),
             "formas": FormaPagamento.choices, "hoje": self.hoje,
         })
+        u = self.request.user
+        if u.has_perm("cadastros.view_aluno") and u.has_perm("cadastros.anexar_comprovante"):
+            from cadastros import cobranca
+            linhas = cobranca.linhas_de_devedores(self.hoje)
+            ctx.update(pode_ver_cursos=True, cursos_linhas=linhas, cursos_quantidade=len(linhas), cursos_total=cobranca.total_devido(linhas))
         return ctx
 
 

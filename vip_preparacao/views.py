@@ -17,6 +17,7 @@ from django.views.generic import CreateView, DetailView, ListView, UpdateView
 from atendimentos import views_ciclo as ciclo_views
 from cadastros.models import Cliente, Veiculo
 from contas.acesso import pode_acessar
+from contas.historico_base import pagina_do_historico
 from cadastros.validators import normalizar_placa
 from financeiro.models import FormaPagamento
 from servicos.models import TipoServico
@@ -288,7 +289,7 @@ class VipDetalhe(VipPermissao, DetailView):
         ordem = [p for p, _ in FotoVip.Posicao.choices]
         rotulo = dict(FotoVip.Posicao.choices)
         ctx.update(
-            historico=r.historico.select_related("usuario"), itens=r.lista_itens,
+            historico=pagina_do_historico(r.historico.select_related("usuario"), self.request), itens=r.lista_itens,
             fotos_entrada=[(rotulo[p], por_momento["entrada"][p]) for p in ordem if p in por_momento["entrada"]],
             fotos_saida=[(rotulo[p], por_momento["saida"][p]) for p in ordem if p in por_momento["saida"]],
             pode_editar=u.has_perm(f"{APP}.change_registrovip"),

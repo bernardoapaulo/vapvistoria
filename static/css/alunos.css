@@ -39,3 +39,9 @@
 
 /* Emissão das listas em PDF da turma */
 .grade-acoes-pdf { display: flex; flex-wrap: wrap; gap: var(--esp-lg); align-items: flex-end; }
+
+/* Pagamento do curso do aluno (sempre em texto; a cor só reforça) */
+.etiqueta--pag-pago { background: var(--cor-status-concluido-fundo); color: var(--cor-status-concluido); }
+.etiqueta--pag-a_receber { background: var(--cor-atraso-fundo); color: var(--cor-atraso); }
+.etiqueta--pag-sem_cobranca { background: var(--cor-status-cancelado-fundo); color: var(--cor-status-cancelado); }
+.etiqueta--curso { background: var(--cor-status-solicitado-fundo); color: var(--cor-status-solicitado); }

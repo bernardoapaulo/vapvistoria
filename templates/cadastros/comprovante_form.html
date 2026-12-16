@@ -1,20 +1,31 @@
 {% extends "base.html" %}
 {% block titulo %}Comprovante de {{ aluno.nome }}{% endblock %}
 {% block conteudo %}
-  <h1>{% if aluno.comprovante %}Trocar{% else %}Anexar{% endif %} comprovante de pagamento</h1>
+  <h1>{% if cobra %}Registrar pagamento do curso{% elif aluno.comprovante %}Trocar comprovante de pagamento{% else %}Anexar comprovante de pagamento{% endif %}</h1>
   <form method="post" enctype="multipart/form-data" class="cartao" novalidate>
     {% csrf_token %}
-    <p><strong>{{ aluno.nome }}</strong> · {{ aluno.turma.nome }}</p>
-    {% if aluno.comprovante %}<p class="campo__ajuda">Já existe um comprovante anexado. Enviar outro arquivo substitui o atual.</p>{% endif %}
+    <p><strong>{{ aluno.nome }}</strong> · {{ aluno.turma.nome }}{% if cobra %} · {{ aluno.curso.nome|default:"sem curso" }} · <strong>R$ {{ aluno.valor_curso|floatformat:2 }}</strong>{% endif %}</p>
+    {% if aluno.comprovante %}<p class="campo__ajuda">Já existe um comprovante anexado. Enviar outro arquivo substitui o atual{% if not cobra %}; o recebimento do curso não muda{% endif %}.</p>{% endif %}
     {% if form.non_field_errors %}<div class="erro-geral" role="alert">{{ form.non_field_errors }}</div>{% endif %}
     <div class="campo{% if form.arquivo.errors %} campo--com-erro{% endif %}">
       {{ form.arquivo.label_tag }}
-      <input type="file" name="arquivo" id="{{ form.arquivo.id_for_label }}" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required>
+      <input type="file" name="arquivo" id="{{ form.arquivo.id_for_label }}" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"{% if not cobra %} required{% endif %}>
       <div class="campo__ajuda">{{ form.arquivo.help_text }} Metadados de fotos (como a localização) são removidos ao salvar.</div>
       {% for erro in form.arquivo.errors %}<div class="campo__erro">{{ erro }}</div>{% endfor %}
     </div>
+    {% if cobra %}
+      <div class="campo{% if form.forma.errors %} campo--com-erro{% endif %}">{{ form.forma.label_tag }}{{ form.forma }}
+        {% for erro in form.forma.errors %}<div class="campo__erro">{{ erro }}</div>{% endfor %}</div>
+      <div class="campo{% if form.data.errors %} campo--com-erro{% endif %}">{{ form.data.label_tag }}{{ form.data }}
+        {% for erro in form.data.errors %}<div class="campo__erro">{{ erro }}</div>{% endfor %}</div>
+      <div class="campo{% if form.confirmo_valor.errors %} campo--com-erro{% endif %}"><label>{{ form.confirmo_valor }} Confirmo o valor do curso (R$ {{ aluno.valor_curso|floatformat:2 }})</label>
+        {% for erro in form.confirmo_valor.errors %}<div class="campo__erro">{{ erro }}</div>{% endfor %}</div>
+      <div class="campo{% if form.motivo.errors %} campo--com-erro{% endif %}">{{ form.motivo.label_tag }}{{ form.motivo }}
+        <div class="campo__ajuda">{{ form.motivo.help_text }}</div>
+        {% for erro in form.motivo.errors %}<div class="campo__erro">{{ erro }}</div>{% endfor %}</div>
+    {% endif %}
     <div class="acoes">
-      <button type="submit" class="btn">Salvar comprovante</button>
+      <button type="submit" class="btn">{% if cobra %}Registrar pagamento{% else %}Salvar comprovante{% endif %}</button>
       <a class="btn btn--secundario" href="{{ aluno.get_absolute_url }}">Cancelar</a>
     </div>
   </form>

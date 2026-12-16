@@ -59,7 +59,7 @@ REGRAVACAO_EXTRAS_ADMINISTRADOR = ["alterar_valor_regravacao", "concluir_regrava
 REGRAVACAO_EXTRAS_FUNCIONARIO = ["concluir_regravacao", "emitir_documento_regravacao"]
 # Alunos: certificado (anexar/baixar) e exportação em CSV. O módulo "cursos" (antes "alunos") continua oculto para o Funcionário; se for
 # liberado, ele anexa e baixa certificados, mas só o Administrador exporta a lista.
-ALUNO_EXTRAS_ADMINISTRADOR = ["anexar_certificado", "baixar_certificado", "exportar_alunos", "anexar_comprovante"]
+ALUNO_EXTRAS_ADMINISTRADOR = ["anexar_certificado", "baixar_certificado", "exportar_alunos", "anexar_comprovante", "ver_historico_aluno"]
 # Cursos: listas em PDF com CPF e identidade (presença e aprovados) e o comprovante de pagamento: só o Administrador.
 TURMA_EXTRAS_ADMINISTRADOR = ["emitir_documento_turma"]
 ALUNO_EXTRAS_FUNCIONARIO = ["anexar_certificado", "baixar_certificado"]

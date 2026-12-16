@@ -1,0 +1,24 @@
+{# Janelinha do pagamento do curso. Uso: include com formas (choices) e hoje. Botões: [data-pagamento-curso] data-url data-quem data-valor (static/js/pagamento_curso.js). #}
+{% load static %}
+{% if perms.financeiro.add_recebimento and perms.cadastros.anexar_comprovante %}
+<dialog class="dialogo" id="dialogo-pagamento-curso" aria-labelledby="dialogo-pagamento-curso-titulo">
+  <div class="dialogo__cabecalho"><h2 id="dialogo-pagamento-curso-titulo">Anexar comprovante e registrar o pagamento</h2>
+    <button type="button" class="btn btn--fantasma btn--pequeno" data-fechar-dialogo aria-label="Fechar">{% include "partials/icone.html" with nome="x" %}</button></div>
+  <p class="campo__ajuda"><strong data-pc-quem></strong>. O recebimento entra no Financeiro agora, uma única vez, junto com o arquivo.</p>
+  <form method="post" action="" enctype="multipart/form-data" data-pc-form>
+    {% csrf_token %}
+    <div class="campo"><label for="pc-arquivo">Comprovante de pagamento</label>
+      <input id="pc-arquivo" type="file" name="arquivo" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png">
+      <div class="campo__ajuda">PDF, JPEG ou PNG, até 5 MB.</div></div>
+    <div class="campo"><label for="pc-forma">Forma de pagamento</label>
+      <select id="pc-forma" name="forma" required><option value="">Selecione...</option>{% for valor, rotulo in formas %}<option value="{{ valor }}">{{ rotulo }}</option>{% endfor %}</select></div>
+    <div class="campo"><label for="pc-data">Data do pagamento</label>
+      <input id="pc-data" type="date" name="data" value="{{ hoje|date:'Y-m-d'|default:hoje }}" max="{{ hoje|date:'Y-m-d'|default:hoje }}" required></div>
+    <div class="campo"><label><input type="checkbox" name="confirmo_valor" required> Confirmo o valor do curso: <strong data-pc-valor></strong></label></div>
+    <div class="campo"><label for="pc-motivo">Motivo (só se não houver comprovante)</label>
+      <input id="pc-motivo" type="text" name="motivo" maxlength="200" autocomplete="off">
+      <div class="campo__ajuda">Sem arquivo, o motivo é obrigatório. Ex.: pagou em dinheiro no balcão.</div></div>
+    <div class="acoes"><button type="submit" class="btn" data-pc-enviar>Registrar pagamento</button><button type="button" class="btn btn--secundario" data-fechar-dialogo>Cancelar</button></div>
+  </form>
+</dialog>
+{% endif %}

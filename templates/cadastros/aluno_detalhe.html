@@ -25,6 +25,11 @@
       <div><dt>Turma</dt><dd>{% if perms.cadastros.view_turma %}<a href="{{ object.turma.get_absolute_url }}">{{ object.turma.nome }}</a>{% else %}{{ object.turma.nome }}{% endif %}
         <span class="etiqueta etiqueta--turma-{{ object.turma.status }}">{{ object.turma.get_status_display }}</span></dd></div>
       <div><dt>Curso</dt><dd>{% if object.curso %}{{ object.curso.nome }}{% if object.carga_horaria %} ({{ object.carga_horaria }} h){% endif %}{% else %}<span class="etiqueta etiqueta--pendente">Sem curso</span>{% endif %}</dd></div>
+      {% if pode_comprovante %}
+      <div><dt>Valor do curso</dt><dd>{% if not object.cobranca_ativa %}—{% elif object.valor_curso %}R$ {{ object.valor_curso|floatformat:2 }}{% elif object.valor_curso == 0 %}Cortesia (R$ 0,00){% else %}—{% endif %}</dd></div>
+      <div><dt>Pagamento do curso</dt><dd><span class="etiqueta etiqueta--pag-{{ pagamento_chave }}">{{ pagamento_texto }}</span>
+        {% if not object.cobranca_ativa %}<span class="campo__ajuda">Histórico: curso pago e controlado fora do sistema.</span>{% endif %}</dd></div>
+      {% endif %}
       <div><dt>Situação na turma</dt><dd><span class="etiqueta etiqueta--sit-{{ object.situacao }}">{{ object.get_situacao_display }}</span></dd></div>
       <div><dt>CPF</dt><dd>{{ object.cpf_mascarado|default:"—" }}</dd></div>
       <div><dt>Identidade</dt><dd>{{ object.identidade_mascarada|default:"—" }}</dd></div>
@@ -90,12 +95,15 @@
       <div class="acoes">
         <a class="btn" href="{% url 'aluno_comprovante_baixar' object.pk %}">Baixar comprovante</a>
         <a class="btn btn--secundario" href="{% url 'aluno_comprovante_anexar' object.pk %}">Trocar arquivo</a>
-        <form method="post" action="{% url 'aluno_comprovante_remover' object.pk %}" data-confirmar="Remover o comprovante deste aluno? O arquivo será apagado e o certificado volta a ficar bloqueado.">{% csrf_token %}
-          <button type="submit" class="btn btn--perigo">Remover comprovante</button></form>
+        <a class="btn btn--perigo" href="{% url 'aluno_comprovante_remover' object.pk %}">Remover comprovante</a>
       </div>
     {% else %}
       <p><span class="etiqueta etiqueta--pendente">Pendente</span> O certificado só é liberado com o comprovante anexado.</p>
-      <div class="acoes"><a class="btn" href="{% url 'aluno_comprovante_anexar' object.pk %}">Anexar comprovante</a></div>
+      <div class="acoes">
+        {% if pagamento_chave == "a_receber" and perms.financeiro.add_recebimento %}
+          <button type="button" class="btn" data-pagamento-curso data-url="{% url 'aluno_comprovante_anexar' object.pk %}" data-quem="{{ object.nome }} · {{ object.turma.nome }}" data-valor="R$ {{ object.valor_curso|floatformat:2 }}">Anexar comprovante</button>
+        {% else %}<a class="btn" href="{% url 'aluno_comprovante_anexar' object.pk %}">Anexar comprovante</a>{% endif %}
+      </div>
     {% endif %}
     {% if historico_comprovante %}
       <h3>Histórico do comprovante</h3>
@@ -110,6 +118,13 @@
   <div class="cartao">
     <h2>Cursos e serviços</h2>
     {% include "partials/historico_servicos.html" with ocultar_referencia=True novo_param="aluno" novo_id=object.pk %}
+  </div>
+  {% endif %}
+
+  {% if historico %}
+  <div class="cartao">
+    <h2>Histórico de movimentações</h2>
+    {% include "partials/linha_do_tempo.html" with linhas=historico %}
   </div>
   {% endif %}
 
@@ -129,4 +144,6 @@
       {% endfor %}
     </ul>
   </div>
+  {% if pode_comprovante %}{% include "cadastros/dialogo_pagamento_curso.html" with formas=pagamento_formas %}{% endif %}
 {% endblock %}
+{% block scripts %}{% if pode_comprovante %}{% include "partials/pagamento_curso_scripts.html" %}{% endif %}{% endblock %}

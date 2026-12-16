@@ -114,6 +114,14 @@ def resumo_devedores(limite=8, hoje=None):
     }
 
 
+def resumo_devedores_cursos(limite=8, hoje=None):
+    """Alunos que devem o curso (ver cadastros/cobranca.py): os mais antigos primeiro e o total geral."""
+    from cadastros import cobranca
+    todas = cobranca.linhas_de_devedores(hoje)
+    return {"linhas": todas[:limite], "total_geral": cobranca.total_devido(todas), "quantidade": len(todas),
+            "mostrando": min(limite, len(todas))}
+
+
 def a_receber(hoje=None):
     """
     Total dos serviços CONCLUÍDOS e não pagos (a mesma base dos devedores) e quanto disso está atrasado. Em andamento
@@ -155,6 +163,9 @@ def caixas_da_pagina_inicial(usuario, hoje=None):
     caixas = {}
     if usuario.has_perm("financeiro.ver_financeiro"):
         caixas["devedores"] = resumo_devedores(hoje=hoje)
+        if usuario.has_perm("cadastros.view_aluno") and usuario.has_perm("cadastros.anexar_comprovante"):
+            caixas["devedores_cursos"] = resumo_devedores_cursos(hoje=hoje)
+            caixas["pode_pagar_curso"] = usuario.has_perm("financeiro.add_recebimento")
         caixas["a_receber"] = a_receber(hoje)
         caixas["pode_receber"] = usuario.has_perm("financeiro.add_recebimento")
         if usuario.has_perm("financeiro.registrar_repasse"):

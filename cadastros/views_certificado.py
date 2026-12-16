@@ -14,8 +14,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views import View
 
-from . import certificado_pdf, comprovantes, cursos
-from .models import Aluno, CertificadoEmitido
+from . import certificado_pdf, comprovantes, cursos, historico_aluno
+from .models import Aluno, CertificadoEmitido, HistoricoAluno
 
 logger = logging.getLogger("vap")
 
@@ -103,6 +103,9 @@ class CertificadoGerar(PermissionRequiredMixin, View):
             registro = CertificadoEmitido.objects.create(
                 aluno=aluno, ano=ano, sequencia=sequencia, data_certificado=c["data"], com_numero=c["com_numero"],
                 com_verso=c.get("com_verso", False), emitido_por=request.user)
+            historico_aluno.registrar(
+                aluno, HistoricoAluno.Tipo.CERTIFICADO,
+                f"Certificado emitido" + (f" (nº {registro.numero})" if c["com_numero"] else ""), request.user)
             pdf = certificado_pdf.gerar({
                 "centro": cfg.nome_centro, "cnpj": cfg.cnpj, "nome": aluno.nome, "cpf": aluno.cpf, "rg": aluno.identidade.strip(),
                 "curso": aluno.curso.nome, "carga": aluno.carga_horaria,

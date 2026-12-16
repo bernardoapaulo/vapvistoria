@@ -72,6 +72,9 @@ class FiltroAluno(FiltroBase):
     ate = _Data(label="Até", required=False)
     status_turma = forms.ChoiceField(label="Status da turma", required=False, choices=Turma.Status.choices)
     certificado = forms.ChoiceField(label="Certificado", required=False, choices=[("com", "Com certificado"), ("sem", "Sem certificado")])
+    pagamento = forms.ChoiceField(
+        label="Pagamento do curso", required=False,
+        choices=[("a_receber", "A Receber"), ("pago", "Pago"), ("sem_cobranca", "Sem cobrança")])
     ordem = forms.ChoiceField(label="Ordenar por", required=False, choices=ORDENS)
 
     def __init__(self, dados=None, *args, **kwargs):
@@ -110,6 +113,9 @@ class FiltroAluno(FiltroBase):
             qs = qs.filter(certificado__isnull=False)
         elif c.get("certificado") == "sem":
             qs = qs.filter(certificado__isnull=True)
+        if c.get("pagamento"):
+            from . import cobranca
+            qs = cobranca.filtrar_por_pagamento(qs, c["pagamento"])
         ordem = c.get("ordem") or "nome"
         campos = {"turma": ["turma__nome", "nome"], "cidade": [Lower("cidade"), "nome"]}.get(ordem, [ordem, "nome"])
         return qs.order_by(*campos, "id")
@@ -122,7 +128,7 @@ def so_digitos(texto):
 def alunos_filtrados(get, cpf=""):
     """`cpf`: só dígitos (parcial ou completo), vindo da sessão e nunca da URL."""
     filtro = FiltroAluno(get)
-    qs = filtro.filtrar(Aluno.objects.select_related("turma", "certificado", "curso"))
+    qs = filtro.filtrar(Aluno.objects.select_related("turma", "certificado", "curso", "atendimento_curso"))
     digitos = so_digitos(cpf)
     if digitos:
         qs = qs.annotate(cpf_digitos=Replace(Replace("cpf", Value("."), Value("")), Value("-"), Value(""))).filter(

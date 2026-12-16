@@ -1,0 +1,23 @@
+{# Alunos que devem o curso (etiqueta "Curso"). Uso: include com linhas (cadastros.cobranca.linhas_de_devedores) e pode_pagar. #}
+{% load financeiro_extras %}
+<table class="responsiva">
+  <thead><tr><th>Aluno</th><th>Turma</th><th>Curso</th><th class="num">Valor</th><th>Cadastrado há</th><th>Situação</th><th>Ações</th></tr></thead>
+  <tbody>
+    {% for l in linhas %}
+    <tr>
+      <td data-rotulo="Aluno"><span class="etiqueta etiqueta--curso">Curso</span> <a href="{{ l.aluno.get_absolute_url }}"><strong>{{ l.aluno.nome }}</strong></a></td>
+      <td data-rotulo="Turma">{{ l.aluno.turma.nome }}</td>
+      <td data-rotulo="Curso">{{ l.aluno.curso.nome|default:"—" }}</td>
+      <td data-rotulo="Valor" class="num">{{ l.valor|moeda }}</td>
+      <td data-rotulo="Cadastrado há">{{ l.dias }} dia{{ l.dias|pluralize }}</td>
+      <td data-rotulo="Situação">{% if l.atrasado %}<span class="etiqueta etiqueta--pendente">Atrasado</span>{% else %}<span class="etiqueta etiqueta--pag-a_receber">A Receber</span>{% endif %}</td>
+      <td data-rotulo="Ações">
+        <a class="btn btn--secundario btn--pequeno" href="{{ l.aluno.get_absolute_url }}">Perfil</a>
+        {% if pode_pagar %}<button type="button" class="btn btn--pequeno" data-pagamento-curso data-url="{% url 'aluno_comprovante_anexar' l.aluno.pk %}" data-quem="{{ l.aluno.nome }} · {{ l.aluno.turma.nome }}" data-valor="{{ l.valor|moeda }}">Anexar comprovante</button>{% endif %}
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="7" class="vazio">Nenhum aluno devendo curso.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>

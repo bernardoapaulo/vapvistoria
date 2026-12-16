@@ -140,9 +140,9 @@ class HistoricoTest(BaseVipTest):
         dados["itens-0-valor"], dados["itens-0-servico"] = "200.00", self.preparacao.pk
         self.client.post(reverse("vip_editar", args=[r.pk]), dados)
         tipos = list(r.historico.values_list("tipo", flat=True))
-        self.assertEqual(tipos[0], "criacao")
+        self.assertEqual(tipos[-1], "criacao")          # a linha do tempo mostra a mais recente primeiro
         textos = " | ".join(h.valor_novo for h in r.historico.filter(tipo="itens"))
         self.assertIn("valor R$ 150,00 → R$ 200,00", textos)
         self.assertIn("serviço VIP completo → Preparação", textos)
         self.assertIn("data de devolução", " | ".join(h.valor_novo for h in r.historico.filter(tipo="edicao")))
-        self.assertEqual(r.historico.first().usuario, self.admin)
+        self.assertEqual(r.historico.last().usuario, self.admin)

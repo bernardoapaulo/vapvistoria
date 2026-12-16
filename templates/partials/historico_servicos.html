@@ -1,6 +1,6 @@
-{# Histórico de atendimentos de um cliente/veículo/aluno.
+{% comment %}Histórico de atendimentos de um cliente/veículo/aluno.
    Parâmetros: atendimentos, totais, ocultar_referencia (opcional),
-   novo_param/novo_id (opcional: pré-preenche o formulário, ex.: cliente=7) #}
+   novo_param/novo_id (opcional: pré-preenche o formulário, ex.: cliente=7){% endcomment %}
 {% if novo_param and perms.atendimentos.add_atendimento %}
   <div class="acoes"><a class="btn btn--secundario btn--pequeno" href="{% url 'atendimento_novo' %}?{{ novo_param }}={{ novo_id }}">Novo atendimento</a></div>
 {% endif %}

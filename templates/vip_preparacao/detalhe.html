@@ -96,19 +96,7 @@
 
   <div class="cartao">
     <h2>Histórico</h2>
-    <ol class="linha-do-tempo">
-      {% for h in historico %}
-        <li class="linha-do-tempo__item linha-do-tempo__item--{{ h.tipo }}">
-          <div class="linha-do-tempo__titulo">
-            <strong>{{ h.get_tipo_display }}</strong>
-            {% if h.valor_anterior %}: {{ h.valor_anterior }} &rarr; {{ h.valor_novo }}{% else %}: {{ h.valor_novo }}{% endif %}
-          </div>
-          <div class="linha-do-tempo__meta">{{ h.data_hora|date:"d/m/Y H:i" }} · {{ h.usuario.get_username|default:"sistema" }}</div>
-        </li>
-      {% empty %}
-        <li class="vazio">Sem registros.</li>
-      {% endfor %}
-    </ol>
+    {% include "partials/linha_do_tempo.html" with linhas=historico %}
   </div>
 
   {% if pode_concluir %}{% include "vip_preparacao/dialogo_concluir.html" %}{% endif %}

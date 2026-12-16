@@ -167,7 +167,8 @@ class Command(BaseCommand):
         aluno = Aluno(
             nome=nome, cpf=cpf or None, data_nascimento=_data(a["data_nascimento"]), celular=_txt(a["celular"]), email=_txt(a["email"]),
             endereco=_txt(a["rua"]), numero=_txt(a["numero"]), bairro=_txt(a["bairro"]), cidade=_txt(a["cidade"]), cep=_txt(a["cep"]),
-            turma=turma, curso=curso, carga_horaria=carga or (curso.carga_horaria if curso else None), observacoes=observacoes, origem=Origem.IMPORTADO, importado_em=hoje)
+            turma=turma, curso=curso, carga_horaria=carga or (curso.carga_horaria if curso else None), observacoes=observacoes, origem=Origem.IMPORTADO, importado_em=hoje,
+            cobranca_ativa=False)      # curso antigo: já pago e controlado fora do sistema (não vira devedor nem recebimento)
         aluno.clean()                  # só padroniza (CPF, CEP, cidade, bairro); campos em branco continuam em branco
         aluno.save()
         stats["alunos criados"] += 1

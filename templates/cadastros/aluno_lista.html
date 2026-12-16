@@ -48,6 +48,13 @@
           <select id="f-certificado" name="certificado"><option value="">Todos</option>
             <option value="com" {% if f.certificado == "com" %}selected{% endif %}>Com certificado</option>
             <option value="sem" {% if f.certificado == "sem" %}selected{% endif %}>Sem certificado</option></select></div>
+        {% if pode_comprovante %}
+        <div class="campo"><label for="f-pagamento">Pagamento do curso</label>
+          <select id="f-pagamento" name="pagamento"><option value="">Todos</option>
+            <option value="a_receber" {% if f.pagamento == "a_receber" %}selected{% endif %}>A Receber</option>
+            <option value="pago" {% if f.pagamento == "pago" %}selected{% endif %}>Pago</option>
+            <option value="sem_cobranca" {% if f.pagamento == "sem_cobranca" %}selected{% endif %}>Sem cobrança</option></select></div>
+        {% endif %}
         <div class="campo"><label for="f-campo-data">Filtrar período por</label>
           <select id="f-campo-data" name="campo_data">{% for v, r in campos_data %}<option value="{{ v }}" {% if v == f.campo_data %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
         <div class="campo"><label for="f-de">De</label><input id="f-de" type="date" name="de" value="{{ f.de }}"></div>

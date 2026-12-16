@@ -96,6 +96,7 @@ class GravacaoTest(BaseImportacao):
         self.assertEqual((turma.status, turma.datas_aproximadas, turma.provisoria), ("concluida", False, False))
         self.assertEqual(turma.importado_em, date.today())
         self.assertTrue(all(a.origem == Origem.IMPORTADO and a.importado_em for a in Aluno.objects.all()))
+        self.assertFalse(any(a.cobranca_ativa for a in Aluno.objects.all()))      # alunos antigos: sem cobrança no sistema
         self.assertFalse(Aluno.objects.filter(turma__provisoria=True).exists())
 
     def test_idempotente_rodar_duas_vezes_nao_duplica(self):

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block titulo %}Remover comprovante de {{ aluno.nome }}{% endblock %}
+{% block conteudo %}
+  <h1>Remover comprovante de pagamento</h1>
+  <form method="post" class="cartao" novalidate>
+    {% csrf_token %}
+    <p><strong>{{ aluno.nome }}</strong> · {{ aluno.turma.nome }}</p>
+    <p>O arquivo será apagado e o certificado volta a ficar bloqueado.</p>
+    {% if pago %}
+      <p class="aviso" role="status">Este aluno tem o pagamento do curso registrado no Financeiro. Remover o arquivo <strong>não apaga o recebimento</strong>.</p>
+      {% if pode_estornar %}
+        <fieldset class="campo"><legend>O que fazer com o recebimento</legend>
+          <label><input type="radio" name="estornar" value="nao" checked> Manter o recebimento (só remove o arquivo)</label>
+          <label><input type="radio" name="estornar" value="sim"> Estornar o recebimento também (fica registrado; não é possível em mês fechado)</label>
+        </fieldset>
+        <div class="campo{% if form.motivo.errors %} campo--com-erro{% endif %}"><label for="id_motivo">Motivo do estorno (se for estornar)</label>
+          <input type="text" name="motivo" id="id_motivo" maxlength="200">
+          {% for erro in form.motivo.errors %}<div class="campo__erro">{{ erro }}</div>{% endfor %}</div>
+      {% endif %}
+    {% endif %}
+    <div class="acoes">
+      <button type="submit" class="btn btn--perigo">Remover comprovante</button>
+      <a class="btn btn--secundario" href="{{ aluno.get_absolute_url }}">Cancelar</a>
+    </div>
+  </form>
+{% endblock %}

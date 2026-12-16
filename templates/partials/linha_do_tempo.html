@@ -1,0 +1,20 @@
+{# Linha do tempo única (Vip/Preparação e Aluno). Uso: include com linhas=<página do histórico> e, para paginar, parametro="historico". #}
+<ol class="linha-do-tempo">
+  {% for h in linhas %}
+    <li class="linha-do-tempo__item linha-do-tempo__item--{{ h.tipo }}">
+      <div class="linha-do-tempo__titulo">
+        <strong>{{ h.get_tipo_display }}</strong>{% if h.tipo != "inicio" %}{% if h.valor_anterior %}: {{ h.valor_anterior }} &rarr; {{ h.valor_novo }}{% else %}: {{ h.valor_novo }}{% endif %}{% endif %}
+      </div>
+      <div class="linha-do-tempo__meta">{{ h.data_hora|date:"d/m/Y H:i" }} · {{ h.usuario.get_username|default:"sistema" }}</div>
+    </li>
+  {% empty %}
+    <li class="vazio">Sem registros.</li>
+  {% endfor %}
+</ol>
+{% if linhas.paginator.num_pages > 1 %}
+  <nav class="paginacao" aria-label="Páginas do histórico">
+    {% if linhas.has_previous %}<a class="btn btn--secundario btn--pequeno" href="?{{ parametro|default:'historico' }}={{ linhas.previous_page_number }}">&larr; Mais recentes</a>{% endif %}
+    <span>Página {{ linhas.number }} de {{ linhas.paginator.num_pages }}</span>
+    {% if linhas.has_next %}<a class="btn btn--secundario btn--pequeno" href="?{{ parametro|default:'historico' }}={{ linhas.next_page_number }}">Mais antigos &rarr;</a>{% endif %}
+  </nav>
+{% endif %}

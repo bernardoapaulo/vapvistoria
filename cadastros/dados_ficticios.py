@@ -180,4 +180,56 @@ def gerar_cursos_etapa_a(usuarios):
         if aluno.turma.status == Turma.Status.CONCLUIDA and i % 3 != 1 and not ComprovanteAluno.objects.filter(aluno=aluno).exists():
             comprovantes.anexar(aluno, {"conteudo": _pdf_comprovante_exemplo(aluno), "content_type": "application/pdf",
                                         "nome_original": "comprovante-exemplo.pdf"}, usuario)
+    _cobranca_ficticia(usuario)
     return criados
+
+
+def _cobranca_ficticia(usuario):
+    """
+    Cobrança dos cursos nos alunos FICTÍCIOS: valores diferentes (inclusive cortesia e desconto), alunos "antigos" sem cobrança
+    (histórico), alunos que pagaram (comprovante + recebimento) e alunos devedores (sem comprovante), e algumas edições para o
+    histórico do aluno ter vários eventos. Idempotente: quem já tem pagamento registrado não é mexido.
+    """
+    from decimal import Decimal
+
+    from django.core.exceptions import ValidationError
+
+    from contas.historico_base import como_usuario
+    from financeiro.models import FormaPagamento
+
+    from . import cobranca
+
+    for curso, preco in zip(_cursos_ficticios(), (Decimal("450.00"), Decimal("250.00"))):
+        if not curso.valor_padrao:
+            curso.valor_padrao = preco
+            curso.save(update_fields=["valor_padrao"])
+    formas = list(FormaPagamento.values)
+    ficticios = (Aluno.objects.filter(turma__nome__in=[t[0] for t in TURMAS] + [NOME_TURMA_GRANDE], origem="manual")
+                 .select_related("turma", "curso", "atendimento_curso").order_by("id"))
+    hoje = timezone.localdate()
+    with como_usuario(usuario):
+        for i, aluno in enumerate(ficticios):
+            if aluno.atendimento_curso_id:
+                continue
+            mudou = False
+            if i % 5 == 0:                                   # "aluno antigo": curso pago e controlado fora do sistema
+                mudou = aluno.cobranca_ativa
+                aluno.cobranca_ativa = False
+            elif aluno.cobranca_ativa and aluno.curso_id:
+                if aluno.valor_curso is None or aluno.valor_curso == 0 and i % 9 != 4:
+                    aluno.valor_curso, mudou = aluno.curso.valor_padrao, True
+                if i % 9 == 4:                               # cortesia
+                    aluno.valor_curso, mudou = Decimal("0.00"), True
+                elif i % 7 == 3 and aluno.valor_curso:        # desconto de 20%
+                    aluno.valor_curso, mudou = (aluno.valor_curso * Decimal("0.80")).quantize(Decimal("0.01")), True
+            if i % 4 == 1 and aluno.empresa:                 # mais um evento no histórico
+                aluno.observacoes, mudou = (aluno.observacoes or "") + " ", True
+            if mudou:
+                aluno.save()
+            if (aluno.cobranca_ativa and aluno.curso_id and (aluno.valor_curso or 0) > 0 and aluno.tem_comprovante
+                    and aluno.situacao in cobranca.SITUACOES_DEVEDORAS):
+                try:
+                    cobranca.registrar_pagamento(
+                        aluno, usuario, forma=formas[i % len(formas)], data=hoje - timedelta(days=i % 9), valor=aluno.valor_curso)
+                except ValidationError:
+                    pass                                     # mês fechado nos dados de exemplo: fica como devedor

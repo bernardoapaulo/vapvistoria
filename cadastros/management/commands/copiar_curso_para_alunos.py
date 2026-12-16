@@ -51,7 +51,8 @@ class Command(BaseCommand):
             if mudou:
                 mudados.append(a)
         if gravar:
-            Aluno.objects.bulk_update(mudados, ["curso", "carga_horaria"], batch_size=200)
+            for a in mudados:                     # save (e não bulk_update): cada mudança entra no histórico do aluno
+                a.save(update_fields=["curso", "carga_horaria"])
             for nome in (catalogo.FORMACAO, catalogo.RECICLAGEM):
                 catalogo.obter_curso(nome)
         self.stdout.write(f"Alunos no banco: {len(alunos)}")

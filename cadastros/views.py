@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
+from django.core.exceptions import ValidationError
 from django.db.models import Count
 from django.http import FileResponse, Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
@@ -12,12 +13,16 @@ from django.views.generic import ListView
 
 from agenda.models import Agendamento
 from contas.acesso import pode_acessar
+from contas.historico_base import pagina_do_historico
 from dashboard.exportacao import resposta_csv, texto_seguro
 
-from . import certificados, comprovantes
+from financeiro.models import FormaPagamento
+
+from . import certificados, cobranca, comprovantes
 from .crud import CriarCrud, DetalheCrud, EditarCrud, ExcluirCrud, ListaCrud, PermissaoCrudMixin
 from .filtros import FiltroAluno, alunos_filtrados, so_digitos
-from .forms import AlunoForm, CertificadoForm, ClienteForm, ComprovanteForm, VeiculoForm
+from .forms import (
+    AlunoForm, CertificadoForm, ClienteForm, ComprovanteForm, PagamentoCursoForm, PagamentoRemoverForm, VeiculoForm)
 from .models import Aluno, CertificadoAluno, Cliente, ComprovanteAluno, Turma, Veiculo
 
 
@@ -131,7 +136,7 @@ class AlunoLista(PermissaoCrudMixin, ListView):
             sem_curso=Aluno.objects.filter(curso__isnull=True).count(),
             status_opcoes=Turma.Status.choices,
             sem_turma=Aluno.objects.filter(turma__provisoria=True).count(),
-            pode_exportar=u.has_perm("cadastros.exportar_alunos"),
+            pode_exportar=u.has_perm("cadastros.exportar_alunos"), pode_comprovante=u.has_perm("cadastros.anexar_comprovante"),
             pode_baixar=u.has_perm("cadastros.baixar_certificado"),
             pode_anexar=u.has_perm("cadastros.anexar_certificado"),
         )
@@ -185,7 +190,7 @@ class AlunoDetalhe(HistoricoServicosMixin, DetalheCrud):
     template_name = "cadastros/aluno_detalhe.html"
 
     def get_queryset(self):
-        return Aluno.objects.select_related("turma", "curso", "certificado")
+        return Aluno.objects.select_related("turma", "curso", "certificado", "atendimento_curso")
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
@@ -194,6 +199,12 @@ class AlunoDetalhe(HistoricoServicosMixin, DetalheCrud):
         ctx["pode_anexar"] = u.has_perm("cadastros.anexar_certificado")
         ctx["pode_comprovante"] = u.has_perm("cadastros.anexar_comprovante")
         ctx["bloqueio_certificado"] = comprovantes.motivo_bloqueio_certificado(self.object)
+        ctx.update(
+            pagamento_chave=self.object.pagamento_curso, pagamento_texto=self.object.pagamento_curso_texto,
+            pagamento_formas=FormaPagamento.choices, hoje=timezone.localdate(),
+            pode_estornar=u.has_perm("financeiro.estornar_recebimento"))
+        if u.has_perm("cadastros.ver_historico_aluno"):
+            ctx["historico"] = pagina_do_historico(self.object.historico.select_related("usuario"), self.request)
         if ctx["pode_anexar"] or ctx["pode_baixar"]:
             ctx["historico_certificado"] = self.object.historico_certificado.select_related("usuario")[:20]
         if ctx["pode_comprovante"]:
@@ -226,6 +237,9 @@ class _FormularioAluno:
     template_name = "cadastros/aluno_form.html"
     model = Aluno
     form_class = AlunoForm
+
+    def get_form_kwargs(self):
+        return {**super().get_form_kwargs(), "usuario": self.request.user}
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
@@ -314,33 +328,88 @@ class CertificadoBaixar(PermissionRequiredMixin, View):
 
 # ---------- Comprovante de pagamento do curso ----------
 class ComprovanteAnexar(PermissionRequiredMixin, View):
+    """
+    Aluno que ainda deve o curso: a janelinha pede forma, data, confirmação do valor e o arquivo (ou o motivo) e grava arquivo +
+    recebimento na MESMA transação. Nos demais casos (histórico, cortesia, já pago) só o arquivo, sem novo recebimento.
+    """
     permission_required = "cadastros.anexar_comprovante"
+    template_name = "cadastros/comprovante_form.html"
 
     def _aluno(self, pk):
-        return get_object_or_404(Aluno.objects.select_related("turma", "comprovante"), pk=pk)
+        return get_object_or_404(Aluno.objects.select_related("turma", "comprovante", "curso", "atendimento_curso"), pk=pk)
+
+    def _cobra(self, request, aluno):
+        return cobranca.situacao(aluno) == cobranca.A_RECEBER and request.user.has_perm("financeiro.add_recebimento")
+
+    def _tela(self, request, aluno, form, status=200):
+        return render(request, self.template_name, {"aluno": aluno, "form": form, "cobra": isinstance(form, PagamentoCursoForm)}, status=status)
 
     def get(self, request, pk):
-        return render(request, "cadastros/comprovante_form.html", {"aluno": self._aluno(pk), "form": ComprovanteForm()})
+        aluno = self._aluno(pk)
+        form = PagamentoCursoForm(aluno=aluno) if self._cobra(request, aluno) else ComprovanteForm()
+        return self._tela(request, aluno, form)
 
     def post(self, request, pk):
         aluno = self._aluno(pk)
-        form = ComprovanteForm(request.POST, request.FILES)
-        if not form.is_valid():
-            messages.error(request, "Não foi possível anexar o comprovante. Corrija o que está indicado.")
-            return render(request, "cadastros/comprovante_form.html", {"aluno": aluno, "form": form})
-        acao = comprovantes.anexar(aluno, form.dados, request.user)
-        messages.success(request, "Comprovante trocado." if acao == comprovantes.ACOES.TROCADO else "Comprovante anexado.")
-        return redirect(aluno)
+        if not self._cobra(request, aluno):
+            form = ComprovanteForm(request.POST, request.FILES)
+            if not form.is_valid():
+                messages.error(request, "Não foi possível anexar o comprovante. Corrija o que está indicado.")
+                return self._tela(request, aluno, form)
+            acao = comprovantes.anexar(aluno, form.dados, request.user)
+            messages.success(request, "Comprovante trocado." if acao == comprovantes.ACOES.TROCADO else "Comprovante anexado.")
+            return redirect(aluno)
+        form = PagamentoCursoForm(request.POST, request.FILES, aluno=aluno)
+        if form.is_valid():
+            c = form.cleaned_data
+            try:
+                resultado = cobranca.registrar_pagamento(
+                    aluno, request.user, forma=c["forma"], data=c["data"], valor=aluno.valor_curso, dados_arquivo=form.dados,
+                    motivo=c["motivo"])
+            except ValidationError as erro:
+                form.add_error(None, " ".join(erro.messages))
+            else:
+                messages.success(request, "Pagamento registrado no Financeiro." + (" Comprovante anexado." if form.dados else " Sem comprovante."))
+                return redirect(aluno)
+        messages.error(request, "Não foi possível registrar o pagamento. Corrija o que está indicado.")
+        return self._tela(request, aluno, form)
 
 
 class ComprovanteRemover(PermissionRequiredMixin, View):
+    """O arquivo sai e o certificado volta a ficar bloqueado. O recebimento NÃO é apagado: só estorna quem pedir (e puder)."""
     permission_required = "cadastros.anexar_comprovante"
-    http_method_names = ["post"]
+    template_name = "cadastros/comprovante_remover.html"
+
+    def _aluno(self, pk):
+        return get_object_or_404(Aluno.objects.select_related("turma", "comprovante", "atendimento_curso"), pk=pk)
+
+    def get(self, request, pk):
+        aluno = self._aluno(pk)
+        if not aluno.tem_comprovante:
+            return redirect(aluno)
+        return render(request, self.template_name, {
+            "aluno": aluno, "form": PagamentoRemoverForm(), "pago": aluno.pagamento_curso == cobranca.PAGO,
+            "pode_estornar": request.user.has_perm("financeiro.estornar_recebimento")})
 
     def post(self, request, pk):
-        aluno = get_object_or_404(Aluno, pk=pk)
-        if comprovantes.remover(aluno, request.user):
-            messages.success(request, "Comprovante removido. O certificado volta a ficar bloqueado.")
+        aluno = self._aluno(pk)
+        pago = aluno.pagamento_curso == cobranca.PAGO
+        form = PagamentoRemoverForm(request.POST)
+        if not form.is_valid():
+            return render(request, self.template_name, {
+                "aluno": aluno, "form": form, "pago": pago, "pode_estornar": request.user.has_perm("financeiro.estornar_recebimento")},
+                status=400)
+        estornar = pago and form.cleaned_data["estornar"] == "sim"
+        if estornar and not request.user.has_perm("financeiro.estornar_recebimento"):
+            return HttpResponseForbidden("Sem permissão para estornar recebimentos.", content_type="text/plain; charset=utf-8")
+        try:
+            removido = comprovantes.remover(aluno, request.user, estornar=estornar, motivo=form.cleaned_data["motivo"])
+        except ValidationError as erro:
+            messages.error(request, " ".join(erro.messages) + " Nada foi alterado.")
+            return redirect("aluno_comprovante_remover", pk=aluno.pk)
+        if removido:
+            messages.success(request, "Comprovante removido. O certificado volta a ficar bloqueado."
+                             + (" O recebimento foi estornado." if estornar else " O recebimento continua no Financeiro." if pago else ""))
         return redirect(aluno)
 
 

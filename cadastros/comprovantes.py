@@ -13,7 +13,7 @@ from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.db import transaction
 
-from .models import Aluno, ComprovanteAluno, HistoricoComprovante
+from .models import Aluno, ComprovanteAluno, HistoricoAluno, HistoricoComprovante
 
 ACOES = HistoricoComprovante.Acao
 MENSAGEM_TIPO = "Envie o comprovante em PDF, JPEG ou PNG."
@@ -60,6 +60,9 @@ def anexar(aluno, dados, usuario):
     comprovante.save()
     acao = ACOES.TROCADO if anterior else ACOES.ANEXADO
     registrar(aluno, acao, usuario, dados["nome_original"])
+    from . import historico_aluno
+    historico_aluno.registrar(
+        aluno, HistoricoAluno.Tipo.COMPROVANTE, "Comprovante substituído" if anterior else "Comprovante anexado", usuario)
     if apagar:
         def limpar(armazenamento=apagar[0], nome=apagar[1]):
             try:
@@ -71,12 +74,20 @@ def anexar(aluno, dados, usuario):
 
 
 @transaction.atomic
-def remover(aluno, usuario):
+def remover(aluno, usuario, estornar=False, motivo=""):
+    """
+    Remove o arquivo (o certificado volta a ficar bloqueado). O recebimento NÃO é apagado sozinho: só com `estornar=True`
+    (motivo obrigatório; mês fechado barra tudo, e então nem o arquivo é removido).
+    """
+    from . import cobranca, historico_aluno
     comprovante = ComprovanteAluno.objects.filter(aluno=aluno).first()
     if not comprovante:
         return False
+    if estornar:
+        cobranca.estornar_pagamento(aluno, usuario, motivo)
     comprovante.delete()
     registrar(aluno, ACOES.REMOVIDO, usuario)
+    historico_aluno.registrar(aluno, HistoricoAluno.Tipo.COMPROVANTE, "Comprovante removido", usuario)
     return True
 
 

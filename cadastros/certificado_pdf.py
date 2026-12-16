@@ -121,9 +121,10 @@ def _linha_de_assinatura(c, centro_x, y, nome, *legendas):
         c.drawCentredString(centro_x, y - (9.3 + 4.2 * i) * mm, texto)
 
 
-def _assinatura_digitalizada(c, dados, centro_x, y):
+def _assinatura_digitalizada(c, dados, centro_x, y, altura=17 * mm, largura=70 * mm, folga=2 * mm):
+    """Assinatura digitalizada do instrutor, apoiada em `y` (um pouco abaixo dele na frente, para tocar a linha)."""
     if dados.get("assinatura"):
-        _imagem_centrada(c, ImageReader(BytesIO(dados["assinatura"])), centro_x, y - 2 * mm, 17 * mm, 70 * mm)
+        _imagem_centrada(c, ImageReader(BytesIO(dados["assinatura"])), centro_x, y - folga, altura, largura)
 
 
 def _frente(c, dados):
@@ -178,10 +179,10 @@ def _frente(c, dados):
         y -= 6 * mm
     c.drawCentredString(MEIO, y - 1 * mm, f"{dados['cidade']}, {dados['data']}")
 
-    esquerda, direita, base = 72 * mm, LARGURA - 82 * mm, 34 * mm
-    _assinatura_digitalizada(c, dados, esquerda, base)
-    _linha_de_assinatura(c, esquerda, base, dados["instrutor"], dados["cargo"], dados["qualificacao"])
-    _linha_de_assinatura(c, direita, base, dados["nome"], "Candidato")
+    # Rodapé: só o instrutor, centralizado (o aluno não assina o certificado). Sem assinatura digitalizada, fica a linha em branco.
+    base = 34 * mm
+    _assinatura_digitalizada(c, dados, MEIO, base)
+    _linha_de_assinatura(c, MEIO, base, dados["instrutor"], dados["cargo"], dados["qualificacao"])
 
     # selo decorativo
     x, y = LARGURA - 24 * mm, 25 * mm
@@ -232,7 +233,7 @@ def _verso(c, dados):
     centro = qx + quadro_largura / 2
     c.setFont("Times-Roman", 11)
     c.drawCentredString(centro, qy + 24 * mm, f"CARGA HORÁRIA: {dados['carga']} Horas.")
-    _assinatura_digitalizada(c, dados, centro, qy + 11 * mm)
+    _assinatura_digitalizada(c, dados, centro, qy + 11 * mm, 11 * mm, 56 * mm, 0)       # cabe entre a carga horária e o nome
     c.setFont("Helvetica-Bold", 10)
     c.drawCentredString(centro, qy + 8 * mm, dados["instrutor"].upper())
     c.setFont("Times-Roman", 10)

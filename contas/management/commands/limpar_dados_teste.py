@@ -90,7 +90,8 @@ class Command(BaseCommand):
                 arquivos += list(_arquivos(modelo))
         with transaction.atomic():
             for _, modelo, _ in contagens:
-                modelo.objects.all().delete()
+                # os históricos só aceitam novos registros; esta limpeza explícita de DADOS FICTÍCIOS usa o gerenciador simples
+                modelo._base_manager.all().delete()
             usuario.delete()
 
         for armazenamento, nome in arquivos:           # arquivos enviados (fotos, documentos, comprovantes)
