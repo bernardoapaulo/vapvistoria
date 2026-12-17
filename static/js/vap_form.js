@@ -10,6 +10,9 @@
   function campo(formulario, nome) { return formulario.querySelector('[name="' + nome + '"]'); }
 
   /* ---------- Combobox (busca digitando) ---------- */
+  // "formacao" encontra "Formação"
+  function semAcento(texto) { return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+
   function combo(formulario, o) {
     var bloco = formulario.querySelector(o.bloco);
     var select = campo(formulario, o.campo);
@@ -44,9 +47,9 @@
     function selecionada() { return opcoes.filter(function (op) { return op.value === select.value; })[0]; }
     function mostrarNome() { var op = selecionada(); entrada.value = op ? op.text : ""; }
 
-    function desenhar() {
-      var termo = entrada.value.trim().toLowerCase();
-      var achados = opcoes.filter(function (op) { return op.text.toLowerCase().indexOf(termo) !== -1; }).slice(0, 40);
+    function desenhar(todas) {
+      var termo = todas ? "" : semAcento(entrada.value.trim());
+      var achados = opcoes.filter(function (op) { return semAcento(op.text).indexOf(termo) !== -1; }).slice(0, 40);
       lista.innerHTML = "";
       marcado = -1;
       if (!achados.length) {
@@ -84,7 +87,7 @@
     }
 
     entrada.addEventListener("input", function () { select.value = ""; desenhar(); });
-    entrada.addEventListener("focus", function () { entrada.select(); desenhar(); });
+    entrada.addEventListener("focus", function () { entrada.select(); desenhar(true); });   // ao abrir, mostra todas, não só a já escolhida
     entrada.addEventListener("blur", function () { fechar(); mostrarNome(); });
     entrada.addEventListener("keydown", function (e) {
       if (e.key === "ArrowDown") { e.preventDefault(); if (lista.hidden) desenhar(); destacar(1); }

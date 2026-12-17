@@ -11,6 +11,7 @@ from decimal import Decimal
 
 from django.utils import timezone
 
+from cadastros.catalogo_cursos import FORMACAO
 from dashboard.services import ultimos_meses
 from servicos.models import TipoServico
 
@@ -32,7 +33,7 @@ VARIAVEIS = [
     ("Produtos de limpeza", "Material de limpeza", 170, 12, "Distribuidora Imaginária", "Limpeza completa", 45, 0.9),
     ("Peças para reparos", "Peças e reparos", 150, 18, "Auto Peças Modelo", "Reparo de farol", 50, 0.7),
     ("Taxa do órgão de vistoria", "Impostos e taxas", 150, 14, "Órgão Fictício", "Vistoria cautelar - carro", 35, 0.9),
-    ("Instrutor do curso", "Instrutores/cursos", 420, 25, "Instrutor Exemplo", "Curso de capacitação veicular", 20, 0.8),
+    ("Instrutor do curso", "Instrutores/cursos", 420, 25, "Instrutor Exemplo", FORMACAO, 20, 0.8),
     ("Impostos do mês", "Impostos e taxas", 300, 20, "Receita Fictícia", None, 30, 1.0),
     ("Combustível", "Combustível", 190, 8, "Posto Exemplo", None, 35, 1.0),
     ("Manutenção das instalações", "Manutenção", 200, 22, "Manutenções Modelo", None, 70, 0.5),

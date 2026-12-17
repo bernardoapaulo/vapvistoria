@@ -121,7 +121,7 @@ def gerar_atendimentos(usuarios, quantidade=320, refazer=False):
     agora = timezone.now()
     hoje = timezone.localdate()
 
-    servicos = list(TipoServico.objects.filter(ativo=True))
+    servicos = list(TipoServico.objects.filter(ativo=True).exclude(valor_padrao=0))   # curso sem valor fica de fora
     veiculos = list(Veiculo.objects.all())
     alunos = list(Aluno.objects.all())
     clientes = list(Cliente.objects.all())

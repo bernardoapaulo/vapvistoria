@@ -96,6 +96,7 @@ tr.linha--atrasada td:first-child { box-shadow: inset 4px 0 0 var(--cor-saida); 
   max-height: 16rem; overflow-y: auto; background: var(--cor-superficie); border: 1px solid var(--vidro-borda);
   border-radius: var(--raio-sm); box-shadow: var(--vidro-sombra);
 }
+.campo ul.combo__lista { display: block; padding: var(--esp-xs); }   /* uma opção por linha (vence o ".campo ul" das marcações) */
 .combo__lista li { padding: 0.55rem 0.75rem; min-height: var(--toque); display: flex; align-items: center; cursor: pointer; border-radius: 6px; }
 .combo__lista li:hover, .combo__lista li[aria-selected="true"] { background: var(--cor-superficie-3); color: var(--cor-titulo); }
 .combo__vazio { color: var(--cor-texto-suave); cursor: default; }

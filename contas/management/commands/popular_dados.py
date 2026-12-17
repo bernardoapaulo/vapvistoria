@@ -95,7 +95,6 @@ SERVICOS = [
     ("Vistoria cautelar - moto", CATEGORIA.VISTORIA, "180.00"),
     ("Regravação de chassi", CATEGORIA.REGRAVACAO, "400.00"),
     ("Regravação de motor", CATEGORIA.REGRAVACAO, "450.00"),
-    ("Curso de capacitação veicular", CATEGORIA.CAPACITACAO, "900.00"),
     ("Limpeza completa", CATEGORIA.LIMPEZA, "120.00"),
     ("Limpeza simples", CATEGORIA.LIMPEZA, "60.00"),
     ("Reparo de farol", CATEGORIA.REPAROS, "150.00"),
