@@ -121,7 +121,7 @@ class Command(BaseCommand):
         carga = _txt(t.get("carga_horaria", ""))
         carga = int(carga) if carga.isdigit() else None
         # o curso é do aluno; sem modalidade clara, fica "sem curso" para ser completado
-        nome_curso = {"Formação": catalogo.FORMACAO, "Reciclagem": catalogo.RECICLAGEM}.get(modalidade)
+        nome_curso = catalogo.curso_da_modalidade(modalidade)
         curso = catalogo.obter_curso(nome_curso) if nome_curso else None
         turma = Turma.objects.filter(nome=nome).first()
         if turma:

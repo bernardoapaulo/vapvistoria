@@ -59,7 +59,9 @@ def pdf_certificado_exemplo(aluno, turma):
 
 def _cursos_ficticios():
     """Formação e Reciclagem (a turma pode misturar os dois)."""
-    return [catalogo.obter_curso(catalogo.FORMACAO), catalogo.obter_curso(catalogo.RECICLAGEM)]
+    cursos = [catalogo.obter_curso(catalogo.FORMACAO), catalogo.obter_curso(catalogo.RECICLAGEM)]
+    catalogo.obter_curso(catalogo.CAUTELAR)        # existe no cadastro, sem valor, carga nem conteúdo (o Administrador preenche)
+    return cursos
 
 
 def gerar_turmas_e_alunos(usuarios, alunos_base):

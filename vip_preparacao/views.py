@@ -124,7 +124,7 @@ class VipLista(VipPermissao, ListView):
             termo=self.termo, querystring=parametros.urlencode(), f=self.request.GET,
             status_atual=self.status, status_opcoes=Status.choices, etapa_opcoes=Etapa.choices,
             clientes=Cliente.objects.order_by("nome").only("id", "nome"),
-            servicos=TipoServico.objects.order_by("nome").only("id", "nome"),
+            servicos=TipoServico.objects.exclude(categoria=TipoServico.Categoria.CAPACITACAO).order_by("nome").only("id", "nome"),   # cursos não são serviço de veículo
             campos_data=FiltroVipForm.CAMPOS_DATA, ordens=FiltroVipForm.ORDENS,
             pode_concluir=self.request.user.has_perm(f"{APP}.concluir_vip"),
             pode_alterar_valor=self.request.user.has_perm(f"{APP}.alterar_valor_vip"),

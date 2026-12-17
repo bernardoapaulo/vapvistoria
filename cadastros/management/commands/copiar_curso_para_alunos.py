@@ -53,7 +53,7 @@ class Command(BaseCommand):
         if gravar:
             for a in mudados:                     # save (e não bulk_update): cada mudança entra no histórico do aluno
                 a.save(update_fields=["curso", "carga_horaria"])
-            for nome in (catalogo.FORMACAO, catalogo.RECICLAGEM):
+            for nome in catalogo.NOMES_OFICIAIS:
                 catalogo.obter_curso(nome)
         self.stdout.write(f"Alunos no banco: {len(alunos)}")
         for nome, total in sorted(por_curso.items()):

@@ -87,7 +87,7 @@ class DatasTest(TestCase):
         lista = [curso_de_teste("Formação em Vistoria Veicular", 20, "CFVV"), curso_de_teste("Reciclagem em Vistoria Veicular", 10, "CRVV")]
         datas = [date(2026, 11, 26), date(2026, 11, 27)]
         texto = cursos.texto_do_oficio("", "Resolução 65/2022", lista, datas, "08:00 às 17:30", "17:40 às 18:30")
-        for trecho in ("Resolução 65/2022", "26 e 27 de Novembro", "08:00 às 17:30", "17:40 às 18:30", "Curso de Formação", "Curso de Reciclagem"):
+        for trecho in ("Resolução 65/2022", "26 e 27 de Novembro", "08:00 às 17:30", "17:40 às 18:30", "Curso de Formação em Vistoria Veicular", "Curso de Reciclagem em Vistoria Veicular"):
             self.assertIn(trecho, texto)
         sem_horarios = cursos.texto_do_oficio("", "Resolução 65/2022", lista, datas)
         self.assertNotIn("período de 0", sem_horarios)
@@ -169,7 +169,7 @@ class ListaDeAprovadosTest(BaseCursosTest):
         resposta = self.pdf(data="2026-11-27", horario_aulas="08:00 às 17:30", horario_provas="17:40 às 18:30")
         texto = " ".join(" ".join(texto_paginas(resposta.content)).split())     # o título quebra em 2 linhas
         for trecho in ("Empresa de Teste Ltda", "CNPJ: 11.222.333/0001-81", "Cidade Teste, UF 27 de Novembro de 2026",
-                       "CURSO DE FORMAÇÃO DE VISTORIADOR VEICULAR E CURSO DE RECICLAGEM DE VISTORIADOR VEICULAR", "Resolução 65/2022",
+                       "FORMAÇÃO EM VISTORIA VEICULAR E RECICLAGEM EM VISTORIA VEICULAR", "Resolução 65/2022",
                        "26 e 27 de Novembro", "08:00 às 17:30", "17:40 às 18:30", "26 e 27/11/2026", "CFVV", "CRVV",
                        "Nos termos,", "Pede deferimento.", "Instrutor de Teste"):
             self.assertIn(trecho, texto)

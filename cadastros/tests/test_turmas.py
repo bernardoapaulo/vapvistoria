@@ -66,7 +66,8 @@ class TurmaCadastroTest(BaseTurmaTest):
         TipoServico.objects.create(nome="Vistoria", categoria="vistoria_cautelar", valor_padrao="250")
         capacitacao = TipoServico.objects.create(nome="Curso Veicular", categoria="capacitacao", valor_padrao="900")
         opcoes = list(self.client.get(reverse("aluno_novo")).context["form"].fields["curso"].queryset)
-        self.assertEqual(opcoes, [capacitacao])
+        self.assertIn(capacitacao, opcoes)
+        self.assertTrue(all(o.categoria == "capacitacao" for o in opcoes))      # (o curso de Cautelar já vem da migração)
 
     def test_aviso_de_datas_incompativeis_com_o_status_nao_bloqueia(self):
         futura = Turma(nome="F", data_inicio=timezone.localdate() + timedelta(days=5), status="em_andamento")

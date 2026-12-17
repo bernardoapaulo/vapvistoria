@@ -70,14 +70,6 @@ def ler_datas(texto):
 
 
 # ---------- Curso (agora é do ALUNO: uma turma pode misturar cursos) ----------
-TITULOS_POR_SIGLA = {
-    "CFVV": "CURSO DE FORMAÇÃO DE VISTORIADOR VEICULAR",
-    "CRVV": "CURSO DE RECICLAGEM DE VISTORIADOR VEICULAR",
-}
-NOMES_NO_TEXTO_POR_SIGLA = {
-    "CFVV": "Curso de Formação de Vistoriador Veicular",
-    "CRVV": "Curso de Reciclagem de Vistoriador Veicular",
-}
 TEXTO_PADRAO_OFICIO = (
     "Conforme {resolucao}, segue abaixo relação dos candidatos aprovados no {curso} que foi ministrado nos dias {dias} "
     "nesta empresa{horarios}.")
@@ -96,11 +88,12 @@ def cursos_dos_alunos(alunos):
 
 
 def titulo_do_curso(curso):
-    return TITULOS_POR_SIGLA.get(curso.sigla_curso.strip().upper(), curso.nome.upper())
+    """Título do ofício: o nome do curso no cadastro de Serviços, em maiúsculas."""
+    return curso.nome.upper()
 
 
 def curso_no_texto(curso):
-    return NOMES_NO_TEXTO_POR_SIGLA.get(curso.sigla_curso.strip().upper(), curso.nome)
+    return f"Curso de {curso.nome}"
 
 
 def datas_da_turma(turma):
