@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static financeiro_extras %}
+{% load relatorios_pdf_tags static financeiro_extras %}
 {% block titulo %}Repasses a pagar{% endblock %}
 {% block conteudo %}
   <div class="cabecalho-pagina">
@@ -38,18 +38,20 @@
     <div class="acoes"><button type="submit" class="btn">Marcar selecionados como repassados</button></div>
   </form>
 
+  {% pdf_da_aba "repasses" %}
   <div class="cartao tabela-wrap">
     {% if object_list %}
     <table class="responsiva">
       <thead><tr>
         <th><input type="checkbox" data-marcar-todos aria-label="Marcar todos desta página"></th>
-        <th>Recebido em</th><th>Placa</th><th>Serviço</th><th class="numero">Valor recebido</th><th class="numero">VAP</th><th class="numero">A repassar</th><th>Situação</th><th></th>
+        <th>PDF</th><th>Recebido em</th><th>Placa</th><th>Serviço</th><th class="numero">Valor recebido</th><th class="numero">VAP</th><th class="numero">A repassar</th><th>Situação</th><th></th>
       </tr></thead>
       <tbody>
         {% for p in object_list %}
         {% with a=p.recebimento.atendimento %}
         <tr>
           <td data-rotulo="Marcar">{% if not p.repassado_em %}<input type="checkbox" name="ids" value="{{ p.pk }}" form="f-repassar" aria-label="Marcar repasse de {{ p.valor_repasse|moeda }} ({{ a.veiculo.placa }})">{% endif %}</td>
+          <td data-rotulo="PDF"><input type="checkbox" name="sel" value="{{ p.pk }}" form="form-pdf-repasses" data-pdf-sel data-valor="{{ p.valor_repasse|stringformat:'.2f' }}" aria-label="Selecionar repasse #{{ p.pk }} para o PDF"></td>
           <td data-rotulo="Recebido em">{{ p.recebimento.data|date:"d/m/Y" }}</td>
           <td data-rotulo="Placa"><span class="placa">{{ a.veiculo.placa|default:"—" }}</span></td>
           <td data-rotulo="Serviço">{{ a.tipo_servico.nome }}</td>

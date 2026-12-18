@@ -8,7 +8,6 @@ import mimetypes
 import os
 from datetime import datetime
 
-from django import forms
 from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.core.exceptions import ValidationError
@@ -28,7 +27,7 @@ from dashboard import inicio, periodos
 from dashboard.exportacao import numero_br, resposta_csv, texto_seguro
 from dashboard.graficos import por_categoria
 
-from . import graficos, regras, services
+from . import filtros, graficos, regras, services
 from .forms import (
     CategoriaDespesaForm, CategoriaRapidaForm, DespesaForm, EstornoForm, FiltroPeriodoForm, PagarDespesaForm, RecebimentoEdicaoForm,
     RecebimentoForm,
@@ -62,51 +61,6 @@ def auditoria_de(entidade, objeto_id):
     return RegistroAuditoria.objects.filter(entidade=entidade, objeto_id=objeto_id).select_related("usuario")
 
 
-def _filtros(form_class, request):
-    """Valida os filtros do GET; campo inválido é ignorado (nunca quebra a tela)."""
-    form = form_class(request.GET or None)
-    form.is_valid()
-    return form, getattr(form, "cleaned_data", {})
-
-
-class _DataInput(forms.DateInput):
-    input_type = "date"
-
-    def __init__(self, **kwargs):
-        super().__init__(format="%Y-%m-%d", **kwargs)
-
-
-class FiltroReceberForm(forms.Form):
-    cliente = forms.ModelChoiceField(queryset=Cliente.objects.only("id", "nome").order_by("nome"), required=False, empty_label="Todos")
-    de = forms.DateField(required=False, widget=_DataInput())
-    ate = forms.DateField(required=False, widget=_DataInput())
-    faixa = forms.ChoiceField(required=False, choices=[("", "Todas")] + [
-        ("a_vencer", "A vencer"), ("1_30", "1 a 30 dias"), ("31_60", "31 a 60 dias"), ("mais_60", "Mais de 60 dias")])
-
-
-class FiltroPagarForm(forms.Form):
-    categoria = forms.ModelChoiceField(queryset=CategoriaDespesa.objects.all(), required=False, empty_label="Todas")
-    faixa = forms.ChoiceField(required=False, choices=[("", "Todas")] + [
-        ("vencidas", "Vencidas"), ("hoje", "Vencem hoje"), ("7_dias", "Próximos 7 dias"),
-        ("30_dias", "8 a 30 dias"), ("depois", "Mais adiante")])
-
-
-class FiltroRecebimentoForm(forms.Form):
-    forma = forms.ChoiceField(required=False, choices=[("", "Todas")] + FormaPagamento.choices)
-    situacao = forms.ChoiceField(required=False, choices=[("", "Válidos"), ("estornados", "Estornados"), ("todos", "Todos")])
-    cliente = forms.ModelChoiceField(queryset=Cliente.objects.only("id", "nome").order_by("nome"), required=False, empty_label="Todos")
-    de = forms.DateField(required=False, widget=_DataInput())
-    ate = forms.DateField(required=False, widget=_DataInput())
-
-
-class FiltroDespesaForm(forms.Form):
-    situacao = forms.ChoiceField(required=False, choices=[
-        ("", "Todas"), ("em_aberto", "Em aberto"), ("vencidas", "Vencidas"), ("pagas", "Pagas")])
-    categoria = forms.ModelChoiceField(queryset=CategoriaDespesa.objects.all(), required=False, empty_label="Todas")
-    de = forms.DateField(required=False, widget=_DataInput())
-    ate = forms.DateField(required=False, widget=_DataInput())
-
-
 # ---------- Finance Dashboard ----------
 class FinanceiroDashboard(ModuloFinanceiro, GeraRecorrentes, TemplateView):
     template_name = "financeiro/dashboard.html"
@@ -138,11 +92,9 @@ class ContasReceber(ModuloFinanceiro, ListView):
     context_object_name = "atendimentos"
 
     def get_queryset(self):
-        self.form, d = _filtros(FiltroReceberForm, self.request)
         self.hoje = timezone.localdate()
-        base = services.a_receber_base(d.get("cliente") and d["cliente"].pk, d.get("de"), d.get("ate"))
-        self.base = base.select_related("cliente", "aluno", "tipo_servico")
-        return services.filtrar_faixa_receber(self.base, d.get("faixa"), self.hoje).order_by("data_atendimento", "id")
+        self.form, self.base, qs = filtros.receber(self.request.GET, self.hoje)
+        return qs
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
@@ -158,28 +110,14 @@ class ContasReceber(ModuloFinanceiro, ListView):
 
 
 # ---------- Devedores (cliente a cliente; o cálculo é de dashboard/inicio.py) ----------
-class FiltroDevedoresForm(forms.Form):
-    q = forms.CharField(required=False)
-    cliente = forms.ModelChoiceField(queryset=Cliente.objects.only("id", "nome").order_by("nome"), required=False, empty_label="Todos")
-    de = forms.DateField(required=False, widget=_DataInput())
-    ate = forms.DateField(required=False, widget=_DataInput())
-    atrasados = forms.BooleanField(required=False)
-    ordem = forms.ChoiceField(required=False, choices=[
-        ("maior_valor", "Maior valor devido"), ("mais_antigo", "Serviço mais antigo"),
-        ("mais_atrasado", "Mais atrasados primeiro"), ("nome", "Nome do cliente")])
-
-
 class Devedores(ModuloFinanceiro, ListView):
     template_name = "financeiro/devedores.html"
     paginate_by = 20
     context_object_name = "devedores"
 
     def get_queryset(self):
-        self.form, d = _filtros(FiltroDevedoresForm, self.request)
         self.hoje = timezone.localdate()
-        self.linhas = inicio.devedores(
-            self.hoje, termo=(d.get("q") or "").strip(), cliente=d.get("cliente"), de=d.get("de"), ate=d.get("ate"),
-            so_atrasados=bool(d.get("atrasados")), ordem=d.get("ordem") or inicio.ORDEM_PADRAO)
+        self.form, self.linhas = filtros.devedores(self.request.GET, self.hoje)
         return self.linhas
 
     def get_context_data(self, **kwargs):
@@ -225,10 +163,9 @@ class ContasPagar(ModuloFinanceiro, GeraRecorrentes, ListView):
     context_object_name = "despesas"
 
     def get_queryset(self):
-        self.form, d = _filtros(FiltroPagarForm, self.request)
         self.hoje = timezone.localdate()
-        self.base = services.a_pagar_base(d.get("categoria") and d["categoria"].pk)
-        return services.filtrar_faixa_pagar(self.base, d.get("faixa"), self.hoje).order_by("vencimento", "id")
+        self.form, self.base, qs = filtros.pagar(self.request.GET, self.hoje)
+        return qs
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
@@ -264,24 +201,11 @@ class FluxoCaixa(ModuloFinanceiro, TemplateView):
 class RecebimentoLista(PermissaoFinanceiro, ListaCrud):
     model = Recebimento
     template_name = "financeiro/recebimento_lista.html"
-    campos_busca = ["atendimento__cliente__nome", "atendimento__aluno__nome", "atendimento__tipo_servico__nome", "observacao"]
+    campos_busca = filtros.CAMPOS_BUSCA_RECEBIMENTO
 
     def get_queryset(self):
         qs = super().get_queryset().select_related("atendimento__cliente", "atendimento__aluno", "atendimento__tipo_servico", "criado_por")
-        self.form, d = _filtros(FiltroRecebimentoForm, self.request)
-        situacao = d.get("situacao")
-        if situacao == "estornados":
-            qs = qs.estornados()
-        elif situacao != "todos":
-            qs = qs.validos()
-        if d.get("forma"):
-            qs = qs.filter(forma=d["forma"])
-        if d.get("cliente"):
-            qs = qs.filter(atendimento__cliente=d["cliente"])
-        if d.get("de"):
-            qs = qs.filter(data__gte=d["de"])
-        if d.get("ate"):
-            qs = qs.filter(data__lte=d["ate"])
+        self.form, qs = filtros.recebimentos(qs, self.request.GET)
         self.filtrado = qs
         return qs
 
@@ -407,25 +331,11 @@ class RecebimentoEstornar(ModuloFinanceiro, FormView):
 class DespesaLista(PermissaoFinanceiro, GeraRecorrentes, ListaCrud):
     model = Despesa
     template_name = "financeiro/despesa_lista.html"
-    campos_busca = ["descricao", "fornecedor", "categoria__nome"]
+    campos_busca = filtros.CAMPOS_BUSCA_DESPESA
 
     def get_queryset(self):
         qs = super().get_queryset().select_related("categoria", "tipo_servico")
-        self.form, d = _filtros(FiltroDespesaForm, self.request)
-        hoje = timezone.localdate()
-        situacao = d.get("situacao")
-        if situacao == "em_aberto":
-            qs = qs.em_aberto()
-        elif situacao == "vencidas":
-            qs = qs.em_aberto().filter(vencimento__lt=hoje)
-        elif situacao == "pagas":
-            qs = qs.pagas()
-        if d.get("categoria"):
-            qs = qs.filter(categoria=d["categoria"])
-        if d.get("de"):
-            qs = qs.filter(vencimento__gte=d["de"])
-        if d.get("ate"):
-            qs = qs.filter(vencimento__lte=d["ate"])
+        self.form, qs = filtros.despesas(qs, self.request.GET)
         self.filtrado = qs
         return qs
 

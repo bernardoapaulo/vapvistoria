@@ -6,7 +6,7 @@
   <tbody>
     {% for d in linhas %}
     <tr>
-      <td data-rotulo="Cliente"><strong>{{ d.cliente__nome }}</strong></td>
+      <td data-rotulo="Cliente">{% if selecao_pdf %}<input type="checkbox" name="sel" value="{{ d.cliente_id }}" form="form-pdf-devedores" data-pdf-sel data-valor="{{ d.total|stringformat:'.2f' }}" aria-label="Selecionar {{ d.cliente__nome }} para o PDF"> {% endif %}<strong>{{ d.cliente__nome }}</strong></td>
       <td data-rotulo="Total devido" class="numero"><strong>{{ d.total|moeda }}</strong></td>
       <td data-rotulo="Serviços em aberto" class="numero">{{ d.quantidade }}</td>
       <td data-rotulo="Mais antigo">{{ d.mais_antigo|date:"d/m/Y" }} ({{ d.dias_mais_antigo }} dia{{ d.dias_mais_antigo|pluralize }})</td>

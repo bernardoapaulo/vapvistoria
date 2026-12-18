@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load financeiro_extras %}
+{% load financeiro_extras relatorios_pdf_tags %}
 {% block titulo %}Devedores{% endblock %}
 {% block conteudo %}
   <div class="cabecalho-pagina">
@@ -28,8 +28,9 @@
     </div>
   </form>
 
+  {% pdf_da_aba "devedores" %}
   <div class="cartao tabela-wrap">
-    {% include "financeiro/devedores_tabela.html" with linhas=devedores %}
+    {% include "financeiro/devedores_tabela.html" with linhas=devedores selecao_pdf=True %}
   </div>
   {% include "partials/paginacao.html" %}
 
@@ -37,7 +38,7 @@
   <section id="devedores-cursos" class="cartao" aria-labelledby="titulo-devedores-cursos">
     <h2 id="titulo-devedores-cursos">Alunos devendo curso ({{ cursos_quantidade }})</h2>
     <p class="campo__ajuda">Alunos cadastrados com cobrança no sistema que ainda não pagaram o curso (sem comprovante anexado). Os alunos antigos, já pagos fora do sistema, não entram. "Atrasado": a turma já terminou. Total devido em cursos: <strong>{{ cursos_total|moeda }}</strong>.</p>
-    <div class="tabela-wrap">{% include "cadastros/devedores_cursos.html" with linhas=cursos_linhas pode_pagar=pode_receber %}</div>
+    <div class="tabela-wrap">{% include "cadastros/devedores_cursos.html" with selecao_pdf=True linhas=cursos_linhas pode_pagar=pode_receber %}</div>
   </section>
   {% endif %}
   {% if pode_receber %}{% include "cadastros/dialogo_pagamento_curso.html" with formas=formas hoje=hoje %}{% endif %}

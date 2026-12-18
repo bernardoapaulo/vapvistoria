@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load financeiro_extras %}
+{% load financeiro_extras relatorios_pdf_tags %}
 {% block titulo %}Contas a receber{% endblock %}
 {% block conteudo %}
   <div class="cabecalho-pagina">
@@ -31,13 +31,15 @@
     </div>
   </form>
 
+  {% pdf_da_aba "receber" %}
   <div class="cartao tabela-wrap">
     {% if atendimentos %}
     <table class="responsiva">
-      <thead><tr><th>Data</th><th>Cliente</th><th>Serviço</th><th class="numero">Saldo</th><th>Atraso</th><th>Registrar recebimento</th></tr></thead>
+      <thead><tr><th>PDF</th><th>Data</th><th>Cliente</th><th>Serviço</th><th class="numero">Saldo</th><th>Atraso</th><th>Registrar recebimento</th></tr></thead>
       <tbody>
         {% for a in atendimentos %}
         <tr>
+          <td data-rotulo="PDF"><input type="checkbox" name="sel" value="{{ a.pk }}" form="form-pdf-receber" data-pdf-sel data-valor="{{ a.saldo|stringformat:'.2f' }}" aria-label="Selecionar serviço #{{ a.pk }} para o PDF"></td>
           <td data-rotulo="Data">{{ a.data_atendimento|date:"d/m/Y" }}</td>
           <td data-rotulo="Cliente"><strong>{{ a.pessoa_nome }}</strong></td>
           <td data-rotulo="Serviço"><a href="{{ a.get_absolute_url }}">{{ a.tipo_servico.nome }}</a> {% include "partials/etiqueta_pagamento.html" %}</td>

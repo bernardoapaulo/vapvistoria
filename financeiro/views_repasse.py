@@ -8,13 +8,13 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.core.exceptions import ValidationError
-from django.db.models import Q, Sum
+from django.db.models import Sum
 from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
 from django.views import View
 from django.views.generic import ListView
 
-from . import repasse
+from . import filtros, repasse
 from .dinheiro import ZERO, reais
 from .models import ConfiguracaoRepasse, FormaPagamento, RepasseRecebimento
 
@@ -23,31 +23,12 @@ class ModuloRepasse(PermissionRequiredMixin):
     permission_required = ["financeiro.ver_financeiro", "financeiro.registrar_repasse"]
 
 
-class FiltroRepasseAPagar(forms.Form):
-    q = forms.CharField(required=False, max_length=80)
-    situacao = forms.ChoiceField(required=False, choices=[("a_repassar", "A repassar"), ("repassado", "Repassado"), ("todos", "Todos")])
-
-
 class RepassesAPagar(ModuloRepasse, ListView):
     template_name = "financeiro/repasses.html"
     paginate_by = settings.ITENS_POR_PAGINA
 
     def get_queryset(self):
-        qs = (repasse.parcelas_validas()
-              .select_related("recebimento__atendimento__veiculo", "recebimento__atendimento__tipo_servico", "repassado_por")
-              .order_by("repassado_em", "recebimento__data", "id"))
-        self.filtro = FiltroRepasseAPagar(self.request.GET)
-        dados = self.filtro.cleaned_data if self.filtro.is_valid() else {}
-        situacao = dados.get("situacao") or "a_repassar"
-        self.situacao = situacao
-        if situacao == "a_repassar":
-            qs = qs.filter(repassado_em__isnull=True)
-        elif situacao == "repassado":
-            qs = qs.filter(repassado_em__isnull=False).order_by("-repassado_em", "-id")
-        termo = (dados.get("q") or "").strip()
-        if termo:
-            qs = qs.filter(Q(recebimento__atendimento__veiculo__placa__icontains=termo.replace("-", "").replace(" ", "").upper())
-                           | Q(recebimento__atendimento__cliente__nome__icontains=termo))
+        self.filtro, self.situacao, qs = filtros.repasses(self.request.GET)
         return qs
 
     def get_context_data(self, **kwargs):

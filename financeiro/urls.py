@@ -1,10 +1,16 @@
 from django.urls import path
 
 from . import views as v
+from . import views_relatorios as vp
 from . import views_repasse as vr
 
 urlpatterns = [
     path("", v.FinanceiroDashboard.as_view(), name="financeiro"),
+
+    # PDFs (cada aba e o relatório geral)
+    path("pdf/geral/", vp.PdfGeral.as_view(), name="relatorio_pdf_geral"),
+    path("pdf/<slug:aba>/", vp.PdfDaAba.as_view(), name="relatorio_pdf_aba"),
+
     path("receber/", v.ContasReceber.as_view(), name="contas_receber"),
     path("devedores/", v.Devedores.as_view(), name="devedores"),
     path("devedores/pagar/<int:pk>/", v.DevedorPagar.as_view(), name="devedor_pagar"),

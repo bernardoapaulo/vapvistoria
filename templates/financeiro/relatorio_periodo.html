@@ -1,0 +1,9 @@
+{# Período do relatório: mês, intervalo de datas ou ano. Uso: include com prefixo (para os ids). Precisa de mes_atual e hoje. #}
+<fieldset class="opcoes-pdf" data-pdf-periodo><legend>Período</legend>
+  <div class="campo"><label for="tp-{{ prefixo }}">Tipo</label>
+    <select id="tp-{{ prefixo }}" name="tipo_periodo" data-pdf-tipo><option value="mes">Mês</option><option value="intervalo">Intervalo de datas</option><option value="ano">Ano</option></select></div>
+  <div class="campo" data-pdf-campo="mes"><label for="mes-{{ prefixo }}">Mês</label><input id="mes-{{ prefixo }}" type="month" name="mes" value="{{ mes_atual }}"></div>
+  <div class="campo" data-pdf-campo="intervalo"><label for="de-{{ prefixo }}">De</label><input id="de-{{ prefixo }}" type="date" name="de"></div>
+  <div class="campo" data-pdf-campo="intervalo"><label for="ate-{{ prefixo }}">Até</label><input id="ate-{{ prefixo }}" type="date" name="ate" value="{{ hoje|date:'Y-m-d' }}"></div>
+  <div class="campo" data-pdf-campo="ano"><label for="ano-{{ prefixo }}">Ano</label><input id="ano-{{ prefixo }}" type="number" name="ano" min="2000" max="2100" value="{{ hoje|date:'Y' }}"></div>
+</fieldset>

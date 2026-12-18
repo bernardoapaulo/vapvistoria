@@ -100,7 +100,9 @@ def _plano_recebimentos(rnd, situacao, final, primeira_data, hoje, formas):
 
 def gerar_atendimentos(usuarios, quantidade=320, refazer=False):
     """Retorna quantos atendimentos foram criados (0 se já existiam e refazer=False)."""
-    if Atendimento.objects.exists():
+    # os pagamentos de curso criados antes (um por aluno) não contam como "já gerado"
+    do_curso = Aluno.objects.filter(atendimento_curso__isnull=False).values("atendimento_curso")
+    if Atendimento.objects.exclude(pk__in=do_curso).exists():
         if not refazer:
             return 0
         # Registros de VIP/Preparação concluídos protegem o atendimento que geraram: saem primeiro.

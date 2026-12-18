@@ -259,6 +259,7 @@ class RegistroAuditoria(models.Model):
         DESPESA = "despesa", "Despesa"
         MES = "mes", "Mês"
         REPASSE = "repasse", "Repasse"
+        RELATORIO = "relatorio", "Relatório"
 
     entidade = models.CharField("entidade", max_length=12, choices=Entidade.choices)
     objeto_id = models.PositiveIntegerField("objeto")

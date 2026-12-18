@@ -6,6 +6,7 @@
     <a class="btn" href="{% url 'categoria_despesa_novo' %}">Nova categoria</a>
   </div>
   {% include "partials/abas_financeiro.html" with aba="categorias" %}
+  {% load relatorios_pdf_tags %}{% pdf_da_aba "categorias" %}
 
   <div class="cartao tabela-wrap">
     {% if object_list %}

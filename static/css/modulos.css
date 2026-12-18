@@ -132,3 +132,10 @@ table.tabela--compacta th { white-space: normal; letter-spacing: 0.04em; }
 .servicos-devidos li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--esp-sm); font-size: var(--texto-sm); }
 .devedor-servicos > td { padding-top: 0; }
 @media screen and (max-width: 899px) { table.responsiva tbody tr.devedor-servicos { border: 0; background: transparent; padding: 0 var(--esp-sm); } }
+
+/* ---------- PDFs do Financeiro ---------- */
+.barra-pdf { margin-bottom: var(--esp-md); }
+.barra-pdf .campo__ajuda { margin: var(--esp-xs) 0 0; }
+.opcoes-pdf { border: 0; padding: 0; margin: 0 0 var(--esp-md); min-width: 0; display: flex; flex-wrap: wrap; gap: var(--esp-sm) var(--esp-md); }
+.opcoes-pdf legend { font-weight: 600; color: var(--cor-titulo); margin-bottom: var(--esp-xs); padding: 0; }
+.opcoes-pdf .campo { margin: 0; flex: 1 1 9rem; }

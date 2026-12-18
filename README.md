@@ -103,6 +103,12 @@ App `financeiro/` (somente Administrador). O dinheiro nasce dos atendimentos, se
 - **Valores:** sempre `Decimal`, arredondados em centavos (meio para cima) por `financeiro/dinheiro.py`, exibidos como R$ 1.234,56. Operações que mexem em mais de uma tabela usam `transaction.atomic`.
 - **Dados fictícios:** `python manage.py popular_dados --refazer-atendimentos --refazer-financeiro` recria atendimentos com recebimentos (à vista, parcelados, parciais, pendentes e atrasados), 12 meses de despesas (fixas, variáveis, recorrentes, em aberto e vencidas) e 2 meses fechados.
 
+### Relatórios em PDF (só o Administrador)
+- **Cada aba do Financeiro** tem "Gerar PDF": escolha de blocos, colunas, orientação e "ocultar nomes" (só iniciais). Nas listas dá para marcar linhas ou pegar o filtro atual inteiro.
+- **"Relatório do Financeiro"** (topo): um PDF com as abas marcadas, índice e período por mês, intervalo ou ano. A receber, Devedores, A pagar e Repasses mostram o que está em aberto hoje.
+- Os números vêm das mesmas consultas das telas (`financeiro/filtros.py` e `services.py`); o desenho está em `financeiro/relatorios_pdf.py` e as seções em `financeiro/relatorios.py`.
+- Limite de 3.000 linhas por relatório. O PDF não é guardado; a auditoria registra quem emitiu, qual relatório, período e quantidade de linhas, sem nomes nem valores.
+
 ## Interface (etapa 6)
 
 - **Estilo único:** fundo em gradiente azul-petróleo/marinho com brilho aqua suave, cartões de vidro fosco, destaque em menta, títulos condensados e números grandes. Um tema só, mas tudo em variáveis (`tokens.css`), então um segundo tema é só repetir os valores.

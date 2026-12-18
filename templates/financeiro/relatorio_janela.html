@@ -1,0 +1,40 @@
+{# Uso: {% pdf_da_aba "despesas" total %}. As caixas das linhas usam form="form-pdf-<aba>" e data-pdf-sel. #}
+{% load financeiro_extras %}
+<form method="post" action="{% url 'relatorio_pdf_aba' aba.chave %}" id="form-pdf-{{ aba.chave }}" class="barra-pdf nao-imprimir" data-pdf-form>
+  {% csrf_token %}
+  <input type="hidden" name="filtros" value="{{ filtros }}">
+  <div class="acoes">
+    {% if aba.selecionavel %}
+    <label class="campo--check"><input type="checkbox" data-pdf-pagina> Selecionar todas da página</label>
+    <label class="campo--check"><input type="checkbox" data-pdf-todas> Selecionar todas do filtro atual</label>
+    {% endif %}
+    <button type="button" class="btn btn--secundario btn--pequeno" data-pdf-abrir="dialogo-pdf-{{ aba.chave }}">{% include "partials/icone.html" with nome="download" %}Gerar PDF</button>
+  </div>
+  {% if aba.selecionavel %}
+  <p class="campo__ajuda" data-pdf-info aria-live="polite" {% if total_filtro is not None %}data-total-filtro="{{ total_filtro|moeda }}"{% endif %}>Nenhum item selecionado.</p>
+  {% endif %}
+
+  <dialog class="dialogo" id="dialogo-pdf-{{ aba.chave }}" aria-labelledby="titulo-pdf-{{ aba.chave }}">
+    <div class="dialogo__cabecalho"><h2 id="titulo-pdf-{{ aba.chave }}">PDF: {{ aba.titulo }}</h2>
+      <button type="button" class="btn btn--fantasma btn--pequeno" data-pdf-fechar aria-label="Fechar">{% include "partials/icone.html" with nome="x" %}</button></div>
+    {% if aba.pede_periodo %}{% include "financeiro/relatorio_periodo.html" with prefixo=aba.chave %}{% endif %}
+    {% if aba.blocos %}
+    <fieldset class="opcoes-pdf"><legend>O que entra no relatório</legend>
+      {% for chave, rotulo in aba.blocos %}<label class="campo--check"><input type="checkbox" name="bloco" value="{{ chave }}" checked> {{ rotulo }}</label>{% endfor %}
+    </fieldset>
+    {% endif %}
+    {% if aba.colunas %}
+    <fieldset class="opcoes-pdf"><legend>Colunas do detalhamento</legend>
+      {% for c in aba.colunas %}<label class="campo--check"><input type="checkbox" name="col" value="{{ c.chave }}" checked> {{ c.titulo }}</label>{% endfor %}
+    </fieldset>
+    {% endif %}
+    <div class="campo"><label for="ori-{{ aba.chave }}">Orientação da página</label>
+      <select id="ori-{{ aba.chave }}" name="orientacao"><option value="">Automática</option><option value="retrato">Retrato</option><option value="paisagem">Paisagem</option></select></div>
+    <label class="campo--check"><input type="checkbox" name="ocultar" value="1"> Ocultar nomes de clientes e alunos (só iniciais)</label>
+    <div class="acoes">
+      {% if aba.selecionavel %}<button type="submit" class="btn" name="modo" value="selecionados">PDF dos selecionados</button>{% endif %}
+      <button type="submit" class="btn {% if aba.selecionavel %}btn--secundario{% endif %}" name="modo" value="filtro">PDF do filtro atual</button>
+      <button type="button" class="btn btn--secundario" data-pdf-fechar>Cancelar</button>
+    </div>
+  </dialog>
+</form>

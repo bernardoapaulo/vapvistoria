@@ -10,6 +10,7 @@
     </div>
   </div>
   {% include "partials/abas_financeiro.html" with aba="dashboard" %}
+  {% load relatorios_pdf_tags %}{% pdf_da_aba "resumo" %}
   {% include "financeiro/filtro_periodo.html" with url=request.path comparar=True %}
   {% include "financeiro/definicoes.html" %}
 

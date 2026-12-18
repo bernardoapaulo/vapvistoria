@@ -10,6 +10,7 @@
     </div>
   </div>
   {% include "partials/abas_financeiro.html" with aba="relatorio" %}
+  {% load relatorios_pdf_tags %}{% pdf_da_aba "resultado" %}
 
   <form method="get" class="cartao filtros nao-imprimir">
     <div class="filtros__grade">

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load financeiro_extras %}
+{% load financeiro_extras relatorios_pdf_tags %}
 {% block titulo %}Contas a pagar{% endblock %}
 {% block conteudo %}
   <div class="cabecalho-pagina">
@@ -29,13 +29,15 @@
     </div>
   </form>
 
+  {% pdf_da_aba "pagar" %}
   <div class="cartao tabela-wrap">
     {% if despesas %}
     <table class="responsiva">
-      <thead><tr><th>Vencimento</th><th>Descrição</th><th>Categoria</th><th class="numero">Valor</th><th>Situação</th><th>Pagamento</th></tr></thead>
+      <thead><tr><th>PDF</th><th>Vencimento</th><th>Descrição</th><th>Categoria</th><th class="numero">Valor</th><th>Situação</th><th>Pagamento</th></tr></thead>
       <tbody>
         {% for d in despesas %}
         <tr>
+          <td data-rotulo="PDF"><input type="checkbox" name="sel" value="{{ d.pk }}" form="form-pdf-pagar" data-pdf-sel data-valor="{{ d.valor|stringformat:'.2f' }}" aria-label="Selecionar {{ d.descricao }} para o PDF"></td>
           <td data-rotulo="Vencimento">{{ d.vencimento|date:"d/m/Y" }}</td>
           <td data-rotulo="Descrição"><a href="{{ d.get_absolute_url }}"><strong>{{ d.descricao }}</strong></a>{% if d.fornecedor %}<br><small>{{ d.fornecedor }}</small>{% endif %}</td>
           <td data-rotulo="Categoria">{{ d.categoria.nome }}</td>

@@ -5,7 +5,7 @@
   <tbody>
     {% for l in linhas %}
     <tr>
-      <td data-rotulo="Aluno"><span class="etiqueta etiqueta--curso">Curso</span> <a href="{{ l.aluno.get_absolute_url }}"><strong>{{ l.aluno.nome }}</strong></a></td>
+      <td data-rotulo="Aluno">{% if selecao_pdf %}<input type="checkbox" name="sel_alunos" value="{{ l.aluno.pk }}" form="form-pdf-devedores" data-pdf-sel data-valor="{{ l.valor|stringformat:'.2f' }}" aria-label="Selecionar {{ l.aluno.nome }} para o PDF"> {% endif %}<span class="etiqueta etiqueta--curso">Curso</span> <a href="{{ l.aluno.get_absolute_url }}"><strong>{{ l.aluno.nome }}</strong></a></td>
       <td data-rotulo="Turma">{{ l.aluno.turma.nome }}</td>
       <td data-rotulo="Curso">{{ l.aluno.curso.nome|default:"—" }}</td>
       <td data-rotulo="Valor" class="num">{{ l.valor|moeda }}</td>

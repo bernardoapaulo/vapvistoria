@@ -3,6 +3,7 @@
 {% block conteudo %}
   <h1>Fechamento de meses</h1>
   {% include "partials/abas_financeiro.html" with aba="meses" %}
+  {% load relatorios_pdf_tags %}{% pdf_da_aba "meses" %}
 
   <div class="cartao">
     <p>Um <strong>mês fechado</strong> não aceita criar, editar nem estornar recebimentos e despesas com data nele, até ser reaberto. A reabertura fica registrada com o usuário e a data. Só meses que já terminaram podem ser fechados.</p>

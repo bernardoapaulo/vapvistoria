@@ -1,0 +1,26 @@
+{# Botão do topo do Financeiro e a janela do relatório geral. #}
+{% load static %}
+<div class="acoes barra-pdf nao-imprimir">
+  <button type="button" class="btn btn--secundario" data-pdf-abrir="dialogo-pdf-geral">{% include "partials/icone.html" with nome="download" %}Relatório do Financeiro</button>
+</div>
+<dialog class="dialogo nao-imprimir" id="dialogo-pdf-geral" aria-labelledby="titulo-pdf-geral">
+  <div class="dialogo__cabecalho"><h2 id="titulo-pdf-geral">Relatório do Financeiro</h2>
+    <button type="button" class="btn btn--fantasma btn--pequeno" data-pdf-fechar aria-label="Fechar">{% include "partials/icone.html" with nome="x" %}</button></div>
+  <form method="post" action="{% url 'relatorio_pdf_geral' %}">
+    {% csrf_token %}
+    <input type="hidden" name="voltar" value="{{ request.get_full_path }}">
+    <fieldset class="opcoes-pdf"><legend>Abas do relatório</legend>
+      {% for a in abas %}<label class="campo--check"><input type="checkbox" name="abas" value="{{ a.chave }}" checked> {{ a.titulo }}</label>{% endfor %}
+    </fieldset>
+    {% include "financeiro/relatorio_periodo.html" with prefixo="geral" %}
+    <p class="campo__ajuda">A receber, Devedores, A pagar e Repasses mostram o que está em aberto hoje, sem cortar pelo período.</p>
+    <div class="campo"><label for="ori-geral">Orientação da página</label>
+      <select id="ori-geral" name="orientacao"><option value="">Automática</option><option value="retrato">Retrato</option><option value="paisagem">Paisagem</option></select></div>
+    <label class="campo--check"><input type="checkbox" name="ocultar" value="1"> Ocultar nomes de clientes e alunos (só iniciais)</label>
+    <div class="acoes">
+      <button type="submit" class="btn">Gerar relatório</button>
+      <button type="button" class="btn btn--secundario" data-pdf-fechar>Cancelar</button>
+    </div>
+  </form>
+</dialog>
+<script src="{% static 'js/relatorios_pdf.js' %}" defer></script>

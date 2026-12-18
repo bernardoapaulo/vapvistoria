@@ -4,6 +4,7 @@
 {% block conteudo %}
   <h1>Fluxo de caixa</h1>
   {% include "partials/abas_financeiro.html" with aba="fluxo" %}
+  {% load relatorios_pdf_tags %}{% pdf_da_aba "fluxo" %}
   {% include "financeiro/filtro_periodo.html" with url=request.path %}
 
   <section class="cartao">

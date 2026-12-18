@@ -1,4 +1,6 @@
 {# Navegação interna do Financeiro. Uso: include com aba="dashboard|receber|pagar|fluxo|recebimentos|despesas|categorias|relatorio|meses" #}
+{% load relatorios_pdf_tags %}
+{% relatorio_geral %}
 <nav class="abas nao-imprimir">
   <a href="{% url 'financeiro' %}" class="{% if aba == 'dashboard' %}ativo{% endif %}">Resumo</a>
   <a href="{% url 'contas_receber' %}" class="{% if aba == 'receber' %}ativo{% endif %}">A receber</a>
