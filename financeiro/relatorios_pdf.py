@@ -15,7 +15,7 @@ from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
 from reportlab.pdfgen import canvas as canvas_rl
-from reportlab.platypus import LongTable, PageBreak, Paragraph, SimpleDocTemplate, Spacer, TableStyle
+from reportlab.platypus import CondPageBreak, LongTable, PageBreak, Paragraph, SimpleDocTemplate, Spacer, TableStyle
 from reportlab.platypus.tableofcontents import TableOfContents
 
 from regravacoes.documentos.pdf import _logo
@@ -30,6 +30,8 @@ NEGRITO_D = ParagraphStyle("rbd", parent=NEGRITO, alignment=TA_RIGHT)
 TITULO = ParagraphStyle("rt", parent=_base["Title"], fontSize=16, leading=20)
 SECAO = ParagraphStyle("rs", parent=_base["Heading2"], fontSize=12.5, leading=16, spaceBefore=4, spaceAfter=4)
 BLOCO = ParagraphStyle("rbl", parent=NEGRITO, fontSize=9.5, leading=13, spaceBefore=6, spaceAfter=2, keepWithNext=1)
+# Tabela longa: o título não "prende" a tabela inteira (senão a primeira página fica vazia); só pede espaço para o começo dela.
+BLOCO_LONGO = ParagraphStyle("rbll", parent=BLOCO, keepWithNext=0)
 
 
 # ---------- O que uma seção pode conter ----------
@@ -101,8 +103,12 @@ def _tabela(t, largura):
     larguras = [largura * p / soma for _, p, _ in t.cabecalho]
     direita = [d for _, _, d in t.cabecalho]
 
+    denso = len(t.cabecalho) >= 9                      # muitas colunas (ex.: com placa, marca e modelo): letra e margens menores
+    est = {k: ParagraphStyle(f"{e.name}d", parent=e, fontSize=7, leading=9) if denso else e
+           for k, e in (("n", NORMAL), ("d", DIREITA), ("b", NEGRITO), ("bd", NEGRITO_D))}
+
     def celula(texto, i, destaque=False):
-        estilo = (NEGRITO_D if direita[i] else NEGRITO) if destaque else (DIREITA if direita[i] else NORMAL)
+        estilo = (est["bd"] if direita[i] else est["b"]) if destaque else (est["d"] if direita[i] else est["n"])
         return Paragraph(escape(str(texto)), estilo)
 
     dados = [[celula(nome, i, True) for i, (nome, _, _) in enumerate(t.cabecalho)]]
@@ -117,6 +123,8 @@ def _tabela(t, largura):
         estilo.append(("SPAN", (0, 1), (-1, 1)))
     if t.totais:
         estilo.append(("LINEABOVE", (0, primeira_total), (-1, primeira_total), 1, colors.black))
+    if denso:
+        estilo += [("LEFTPADDING", (0, 0), (-1, -1), 2.5), ("RIGHTPADDING", (0, 0), (-1, -1), 2.5)]
     tabela = LongTable(dados, colWidths=larguras, repeatRows=1)        # cabeçalho repetido; linha não se parte
     tabela.setStyle(TableStyle(estilo))
     return tabela
@@ -179,8 +187,11 @@ def gerar(secoes, *, empresa, logo, titulo, periodo_texto, filtros_texto, emitid
             el.append(Paragraph(escape(secao.nota), NORMAL))
         for item in secao.elementos:
             if isinstance(item, Tabela):
+                longa = len(item.linhas) > 12
                 if item.titulo:
-                    el.append(Paragraph(escape(item.titulo), BLOCO))
+                    if longa:
+                        el.append(CondPageBreak(4 * cm))
+                    el.append(Paragraph(escape(item.titulo), BLOCO_LONGO if longa else BLOCO))
                 el.append(_tabela(item, largura))
             elif isinstance(item, Grafico):
                 el += [Paragraph(escape(item.titulo), BLOCO), _grafico(item, largura)]

@@ -40,6 +40,7 @@ class Pedido:
     geral: bool = False
     hoje: date = None
     linhas: int = 0
+    sensivel: bool = False                                   # o PDF trouxe alguma coluna de dado pessoal
     filtros_texto: list = field(default_factory=list)
     periodo_texto: str = ""
 
@@ -67,6 +68,8 @@ class Coluna:
     titulo: str
     peso: float = 2
     direita: bool = False
+    padrao: bool = True          # marcada por padrão na janela (e usada quando nada foi escolhido)
+    sensivel: bool = False       # dado pessoal: só entra se a pessoa marcar na janela (nunca por padrão)
 
 
 def tabela(pedido, titulo, colunas, linhas, totais=(), vazio="Nenhum registro.", escolher=False):
@@ -74,10 +77,15 @@ def tabela(pedido, titulo, colunas, linhas, totais=(), vazio="Nenhum registro.",
     linhas: dicts {chave: texto}. totais: [(rótulo, {chave: texto})]. Com `escolher`, respeita as colunas marcadas
     (o total continua escrito mesmo que a coluna do valor tenha sido desmarcada).
     """
-    if escolher and pedido.colunas is not None:
-        visiveis = [c for c in colunas if c.chave in pedido.colunas] or list(colunas)
-    else:
+    padrao = [c for c in colunas if c.padrao]
+    if not escolher:
         visiveis = list(colunas)
+    elif pedido.colunas is None:
+        visiveis = padrao
+    else:
+        visiveis = [c for c in colunas if c.chave in pedido.colunas] or padrao
+    if any(c.sensivel for c in visiveis):
+        pedido.sensivel = True
     chaves = [c.chave for c in visiveis]
     linhas_totais = []
     for rotulo, valores in totais:
@@ -89,6 +97,31 @@ def tabela(pedido, titulo, colunas, linhas, totais=(), vazio="Nenhum registro.",
     return Tabela(titulo, [(c.titulo, c.peso, c.direita) for c in visiveis],
                   [[l.get(k, "") for k in chaves] for l in linhas], linhas_totais, vazio,
                   tuple(i for i, l in enumerate(linhas) if l.get("_destaque")))
+
+
+def placa_texto(placa):
+    """Placa em maiúsculas: modelo antigo com hífen (ABC-1234), Mercosul sem (ABC1D23)."""
+    p = (placa or "").upper().replace("-", "").replace(" ", "")
+    if len(p) == 7 and p[:3].isalpha() and p[3:].isdigit():
+        return f"{p[:3]}-{p[3:]}"
+    return p or "—"
+
+
+def dados_veiculo(a):
+    """Placa, marca e modelo do veículo do atendimento (pelo vínculo existente); "—" quando não há (curso, aluno...)."""
+    v = a.veiculo if a is not None and a.veiculo_id else None
+    if v is None:
+        return {"placa": "—", "marca": "—", "modelo": "—"}
+    return {"placa": placa_texto(v.placa), "marca": v.marca or "—", "modelo": v.modelo or "—"}
+
+
+COL_VEICULO = [Coluna("placa", "Placa", 2.2), Coluna("marca", "Marca", 2), Coluna("modelo", "Modelo", 2.4)]
+
+
+def aviso_sem_veiculo(atendimentos):
+    """Serviço de veículo sem veículo ligado (cadastro antigo): o PDF mostra "—" e avisa quantos são."""
+    sem = sum(1 for a in atendimentos if not a.veiculo_id and a.tipo_servico.categoria != TipoServico.Categoria.CAPACITACAO)
+    return [Aviso(f"{sem} linha(s) de serviço de veículo sem veículo cadastrado (placa, marca e modelo mostram “—”).")] if sem else []
 
 
 def data_br(d):
@@ -224,8 +257,8 @@ def secao_resumo(pedido):
     return Secao("Resumo", el)
 
 
-COL_RECEBER = [Coluna("data", "Data", 1.6), Coluna("cliente", "Cliente", 4), Coluna("servico", "Serviço", 4),
-               Coluna("valor", "Saldo", 2, True), Coluna("dias", "Dias em aberto", 1.6, True), Coluna("atraso", "Atraso", 1.6)]
+COL_RECEBER = [Coluna("data", "Data", 2.1), Coluna("cliente", "Cliente", 3.4), *COL_VEICULO, Coluna("servico", "Serviço", 3.4),
+               Coluna("valor", "Saldo", 2, True), Coluna("dias", "Dias em aberto", 1.5, True), Coluna("atraso", "Atraso", 1.6)]
 
 
 def secao_receber(pedido):
@@ -235,7 +268,7 @@ def secao_receber(pedido):
     if pedido.ids is not None:
         qs = selecionados(qs, pedido.ids.get("sel", []))
     pedido.contar(qs.count())
-    itens = list(qs)
+    itens = list(qs.select_related("veiculo"))
     total = sum((a.saldo for a in itens), ZERO)
     el = []
     if pedido.quer("faixas") and pedido.ids is None:
@@ -247,8 +280,9 @@ def secao_receber(pedido):
     if pedido.quer("detalhe"):
         el.append(tabela(pedido, "Detalhamento", COL_RECEBER, [
             {"data": data_br(a.data_atendimento), "cliente": pedido.nome(a.pessoa_nome), "servico": a.tipo_servico.nome,
-             "valor": reais(a.saldo), "dias": str(a.dias_de_atraso),
+             "valor": reais(a.saldo), "dias": str(a.dias_de_atraso), **dados_veiculo(a),
              "atraso": "Atrasado" if a.data_atendimento < pedido.hoje else "A vencer"} for a in itens], escolher=True))
+        el += aviso_sem_veiculo(itens)
     if pedido.quer("por_cliente"):
         grupos = por_grupo(itens, lambda a: (a.cliente_id, a.aluno_id if not a.cliente_id else None, a.pessoa_nome),
                            lambda a: a.saldo)
@@ -260,8 +294,8 @@ def secao_receber(pedido):
     return Secao("A receber", el, f"Posição em {data_br(pedido.hoje)}.")
 
 
-COL_DEVEDORES = [Coluna("cliente", "Cliente ou aluno", 4), Coluna("servico", "Serviço ou curso", 4), Coluna("data", "Data", 1.6),
-                 Coluna("valor", "Valor", 2, True), Coluna("dias", "Dias em aberto", 1.6, True), Coluna("atraso", "Atraso", 1.6)]
+COL_DEVEDORES = [Coluna("cliente", "Cliente ou aluno", 3.4), *COL_VEICULO, Coluna("servico", "Serviço ou curso", 3.4), Coluna("data", "Data", 2.1),
+                 Coluna("valor", "Valor", 2, True), Coluna("dias", "Dias em aberto", 1.5, True), Coluna("atraso", "Atraso", 1.6)]
 
 
 def secao_devedores(pedido):
@@ -294,18 +328,19 @@ def secao_devedores(pedido):
         for d in clientes:
             for a in d["servicos"]:
                 linhas.append({"cliente": pedido.nome(d["cliente__nome"]), "servico": a.tipo_servico.nome,
-                               "data": data_br(a.concluido_em), "valor": reais(a.saldo), "dias": str(a.dias_de_atraso),
+                               "data": data_br(a.concluido_em), "valor": reais(a.saldo), "dias": str(a.dias_de_atraso), **dados_veiculo(a),
                                "atraso": "Atrasado" if a.atrasado else "Em dia"})
             if pedido.quer("subtotais") and d["servicos"]:
                 linhas.append({"cliente": pedido.nome(d["cliente__nome"]), "servico": "Subtotal", "valor": reais(d["total"]), "_destaque": True})
         el.append(tabela(pedido, "Serviços concluídos e não pagos", COL_DEVEDORES, linhas, escolher=True,
                          vazio="Nenhum cliente devendo."))
+        el += aviso_sem_veiculo(a for d in clientes for a in d["servicos"])
     total_alunos = cobranca.total_devido(alunos)
     if mostrar_alunos:
         el.append(tabela(pedido, "Alunos devendo curso", COL_DEVEDORES, [
             {"cliente": pedido.nome(l["aluno"].nome), "servico": l["aluno"].curso.nome if l["aluno"].curso_id else "—",
              "data": data_br(l["aluno"].data_cadastro), "valor": reais(l["valor"]), "dias": str(l["dias"]),
-             "atraso": "Atrasado" if l["atrasado"] else "A Receber"} for l in alunos],
+             "atraso": "Atrasado" if l["atrasado"] else "A Receber", "placa": "—", "marca": "—", "modelo": "—"} for l in alunos],
             [("Total devido em cursos", {"valor": reais(total_alunos)})], vazio="Nenhum aluno devendo curso.", escolher=True))
     if pedido.quer("total"):
         rotulo = " (selecionados)" if pedido.ids is not None else ""
@@ -349,7 +384,7 @@ def secao_pagar(pedido):
     return Secao("A pagar", el, f"Posição em {data_br(pedido.hoje)}.")
 
 
-COL_REPASSES = [Coluna("data", "Recebido em", 1.7), Coluna("placa", "Placa", 1.6), Coluna("servico", "Serviço", 4),
+COL_REPASSES = [Coluna("data", "Recebido em", 2.1), *COL_VEICULO, Coluna("servico", "Serviço", 3.4),
                 Coluna("recebido", "Valor recebido", 2, True), Coluna("vap", "VAP", 1.8, True),
                 Coluna("valor", "A repassar", 1.8, True), Coluna("situacao", "Situação", 2.6)]
 
@@ -384,11 +419,12 @@ def secao_repasses(pedido):
         for p in itens:
             a = p.recebimento.atendimento
             linhas.append({
-                "data": data_br(p.recebimento.data), "placa": a.veiculo.placa if a.veiculo_id else "—",
+                "data": data_br(p.recebimento.data), **dados_veiculo(a),
                 "servico": a.tipo_servico.nome, "recebido": reais(p.recebimento.valor), "vap": reais(p.valor_vap),
                 "valor": reais(p.valor_repasse),
                 "situacao": f"Repassado em {data_br(p.repassado_em)}" if p.repassado_em else "A repassar"})
         el.append(tabela(pedido, "Detalhamento", COL_REPASSES, linhas, escolher=True))
+        el += aviso_sem_veiculo([p.recebimento.atendimento for p in itens])
     if pedido.quer("total"):
         el.append(indicadores(pedido, "Totais dos itens " + ("selecionados" if pedido.ids is not None else "listados"), [
             ("Valor recebido", totais["recebido"]), ("Parte da VAP", totais["vap"]), ("Parte a repassar", totais["valor"])]))
@@ -433,12 +469,12 @@ def secao_fluxo(pedido):
     return Secao("Fluxo de caixa", el)
 
 
-COL_RECEBIMENTOS = [Coluna("data", "Data", 1.6), Coluna("cliente", "Cliente", 4), Coluna("servico", "Serviço", 4),
+COL_RECEBIMENTOS = [Coluna("data", "Data", 2.1), Coluna("cliente", "Cliente", 3.4), *COL_VEICULO, Coluna("servico", "Serviço", 3.4),
                     Coluna("forma", "Forma", 2.2), Coluna("valor", "Valor", 2, True), Coluna("situacao", "Situação", 1.5)]
 
 
 def secao_recebimentos(pedido):
-    base = Recebimento.objects.select_related("atendimento__cliente", "atendimento__aluno", "atendimento__tipo_servico")
+    base = Recebimento.objects.select_related("atendimento__cliente", "atendimento__aluno", "atendimento__tipo_servico", "atendimento__veiculo")
     termo = pedido.params.get("q", "")
     form, qs = filtros.recebimentos(filtros.buscar(base, termo, filtros.CAMPOS_BUSCA_RECEBIMENTO), pedido.params)
     if termo.strip() and not pedido.ocultar:
@@ -455,8 +491,10 @@ def secao_recebimentos(pedido):
     if pedido.quer("detalhe"):
         el.append(tabela(pedido, "Detalhamento", COL_RECEBIMENTOS, [
             {"data": data_br(r.data), "cliente": pedido.nome(r.atendimento.pessoa_nome), "servico": r.atendimento.tipo_servico.nome,
-             "forma": r.get_forma_display(), "valor": reais(r.valor), "situacao": "Estornado" if r.estornado else "Válido"}
+             "forma": r.get_forma_display(), "valor": reais(r.valor), "situacao": "Estornado" if r.estornado else "Válido",
+             **dados_veiculo(r.atendimento)}
             for r in itens], [("Total dos recebimentos válidos", {"valor": reais(total)})], escolher=True))
+        el += aviso_sem_veiculo([r.atendimento for r in itens])
     if pedido.quer("por_categoria"):
         categorias = dict(TipoServico.Categoria.choices)
         el.append(tabela_grupos(pedido, "Total por categoria de serviço (válidos)", "Categoria", por_grupo(
@@ -592,6 +630,13 @@ class Aba:
     selecionavel: bool = False
     pede_periodo: bool = False        # a tela não tem período: a janela pergunta
     permissao: str = ""
+    ver: str = ""                     # permissão de ver a lista de origem (relatórios dos outros módulos)
+    rotulo: str = "Gerar PDF"         # texto do botão da aba
+    origem: str = ""                  # módulo de origem; vazio = Financeiro
+
+    @property
+    def tem_sensivel(self):
+        return any(c.sensivel for c in self.colunas)
 
 
 T = ("total", "Total geral")
@@ -646,6 +691,15 @@ def periodo_do_formulario(dados, hoje=None):
         raise ErroDeRelatorio("Período inválido. Informe o mês, as duas datas ou o ano.")
 
 
+def aba(chave):
+    """A aba do Financeiro ou de outro módulo (Consultas, Vistoria Cautelar, Vip/Preparação, Regravações)."""
+    return ABAS.get(chave) or relatorios_modulos.ABAS_MODULOS.get(chave)
+
+
 def montar(chaves, pedido):
     """[Secao] na ordem das abas."""
-    return [ABAS[c].montar(pedido) for c in ABAS if c in chaves]
+    todas = OrderedDict([*ABAS.items(), *relatorios_modulos.ABAS_MODULOS.items()])
+    return [a.montar(pedido) for c, a in todas.items() if c in chaves]
+
+
+from . import relatorios_modulos  # noqa: E402  (registra as abas dos outros módulos; depende das definições acima)

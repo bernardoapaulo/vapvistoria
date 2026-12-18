@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static financeiro_extras %}
+{% load static financeiro_extras relatorios_pdf_tags %}
 {% block titulo %}{{ modulo.titulo }}{% endblock %}
 {% block conteudo %}
   <div class="cabecalho-pagina">
@@ -37,13 +37,18 @@
     </div>
   </form>
 
+  {% if perms.financeiro.ver_financeiro %}
+  <p class="periodo-info">Total do filtro: {{ total_registros }} registro(s) · <strong>{{ total_filtro|moeda }}</strong></p>
+  {% pdf_da_aba modulo.slug total_filtro %}
+  {% endif %}
   <div class="cartao tabela-wrap">
     {% if object_list %}
     <table class="responsiva">
-      <thead><tr><th>Data</th><th>Placa</th><th>Marca / Modelo</th><th>Cliente</th><th>Serviço</th><th class="numero">Valor</th><th>Situação</th><th>Pagamento</th><th>Previsão</th><th></th></tr></thead>
+      <thead><tr>{% if perms.financeiro.ver_financeiro %}<th>PDF</th>{% endif %}<th>Data</th><th>Placa</th><th>Marca / Modelo</th><th>Cliente</th><th>Serviço</th><th class="numero">Valor</th><th>Situação</th><th>Pagamento</th><th>Previsão</th><th></th></tr></thead>
       <tbody>
         {% for a in object_list %}
         <tr>
+          {% if perms.financeiro.ver_financeiro %}<td data-rotulo="PDF"><input type="checkbox" name="sel" value="{{ a.pk }}" form="form-pdf-{{ modulo.slug }}" data-pdf-sel data-valor="{{ a.valor_final|stringformat:'.2f' }}" aria-label="Selecionar {{ a.veiculo.placa }} para o relatório"></td>{% endif %}
           <td data-rotulo="Data">{{ a.data_atendimento|date:"d/m/Y" }}</td>
           <td data-rotulo="Placa"><span class="placa">{{ a.veiculo.placa }}</span></td>
           <td data-rotulo="Marca / Modelo">{{ a.veiculo.marca }} {{ a.veiculo.modelo }}{% if not a.veiculo.marca and not a.veiculo.modelo %}—{% endif %}</td>
@@ -78,4 +83,5 @@
   <script src="{% static 'js/vip_comum.js' %}"></script>
   <script src="{% static 'js/servicos_rapidos.js' %}"></script>
   <script src="{% static 'js/ciclo.js' %}"></script>
+  {% if perms.financeiro.ver_financeiro %}<script src="{% static 'js/relatorios_pdf.js' %}" defer></script>{% endif %}
 {% endblock %}

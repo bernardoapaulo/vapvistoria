@@ -107,6 +107,8 @@ App `financeiro/` (somente Administrador). O dinheiro nasce dos atendimentos, se
 - **Cada aba do Financeiro** tem "Gerar PDF": escolha de blocos, colunas, orientação e "ocultar nomes" (só iniciais). Nas listas dá para marcar linhas ou pegar o filtro atual inteiro.
 - **"Relatório do Financeiro"** (topo): um PDF com as abas marcadas, índice e período por mês, intervalo ou ano. A receber, Devedores, A pagar e Repasses mostram o que está em aberto hoje.
 - Os números vêm das mesmas consultas das telas (`financeiro/filtros.py` e `services.py`); o desenho está em `financeiro/relatorios_pdf.py` e as seções em `financeiro/relatorios.py`.
+- **Placa, marca e modelo** entram como colunas escolhíveis em Recebimentos, A receber, Devedores e Repasses (serviço sem veículo mostra "—").
+- **Consultas, Vistoria Cautelar, Vip/Preparação e Regravações** têm "Gerar relatório" (só Administrador), com o mesmo mecanismo (`financeiro/relatorios_modulos.py`). Chassi e proprietário só saem se forem marcados na janela; CPF/CNPJ, telefone e endereço nunca.
 - Limite de 3.000 linhas por relatório. O PDF não é guardado; a auditoria registra quem emitiu, qual relatório, período e quantidade de linhas, sem nomes nem valores.
 
 ## Interface (etapa 6)

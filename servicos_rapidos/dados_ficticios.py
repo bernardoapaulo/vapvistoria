@@ -75,13 +75,11 @@ MARCAS_MODELOS = [("Fiat", "Uno Mille"), ("Volkswagen", "Gol"), ("Chevrolet", "O
 
 
 def preencher_marca_modelo():
-    """Consultas e vistorias cautelares fictícias com marca e modelo nos veículos (só onde estão em branco)."""
+    """Veículos fictícios com marca e modelo em todos os módulos (só onde estão em branco); curso segue sem veículo."""
     from atendimentos.models import Atendimento
-    from servicos.models import TipoServico
 
     veiculos = {}
-    for a in (Atendimento.objects.filter(tipo_servico__categoria__in=[TipoServico.Categoria.CONSULTA, TipoServico.Categoria.VISTORIA])
-              .select_related("veiculo").order_by("id")):
+    for a in Atendimento.objects.filter(veiculo__isnull=False).select_related("veiculo").order_by("id"):
         if a.veiculo_id and not a.veiculo.marca and not a.veiculo.modelo:
             veiculos[a.veiculo_id] = a.veiculo
     for i, v in enumerate(veiculos.values()):

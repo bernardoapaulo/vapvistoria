@@ -27,7 +27,8 @@ from financeiro.models import FormaPagamento
 from servicos.models import TipoServico
 from vip_preparacao.models import Cor
 
-from . import regras
+from . import filtros, regras
+from .filtros import filtro_status  # noqa: F401
 from .documentos import emissao
 from .forms import (
     ConcluirRegravacaoForm, EmpresaForm, FiltroRegravacaoForm, ParceiroForm, RegistroRegravacaoForm, TecnicoForm,
@@ -46,26 +47,6 @@ def _erro(e):
     return " ".join(e.messages)
 
 
-def _concluida_q():
-    return Q(cancelada=False, data_concluida__isnull=False, tecnico__isnull=False)
-
-
-def filtro_status(status):
-    """Mesma regra de RegistroRegravacao.status, escrita como consulta (o status é calculado, não gravado)."""
-    if status == Status.CANCELADA:
-        return Q(cancelada=True)
-    if status == Status.PENDENTE:
-        return Q(cancelada=False, pendente=True)
-    if status == Status.CONCLUIDA:
-        return _concluida_q() & Q(pendente=False)
-    nao_cancelada_nem_concluida = Q(cancelada=False, pendente=False) & ~_concluida_q()
-    if status == Status.AGENDADA:
-        return nao_cancelada_nem_concluida & Q(data_agendada__isnull=False)
-    if status == Status.SOLICITADA:
-        return nao_cancelada_nem_concluida & Q(data_agendada__isnull=True)
-    return Q()
-
-
 def _voltar_para(request, padrao):
     """Endereço de retorno (?next=) só aceito se for do próprio site."""
     destino = request.GET.get("next", "")
@@ -82,44 +63,8 @@ class RegravacaoLista(PermissionRequiredMixin, ListView):
     paginate_by = settings.ITENS_POR_PAGINA
 
     def get_queryset(self):
-        g = self.request.GET
-        qs = (RegistroRegravacao.objects.select_related("parceiro", "cliente", "tecnico").prefetch_related("anexos"))
-        self.termo = g.get("q", "").strip()
-        if self.termo:
-            placa = normalizar_placa(self.termo)
-            busca = (Q(cliente__nome__icontains=self.termo) | Q(chassi__icontains=self.termo.upper())
-                     | Q(proprietario__icontains=self.termo) | Q(parceiro__nome__icontains=self.termo)
-                     | Q(marca__icontains=self.termo) | Q(modelo__icontains=self.termo))
-            if placa:
-                busca |= Q(placa__icontains=placa)
-            qs = qs.filter(busca)
-        if g.get("status") in Status.values:
-            qs = qs.filter(filtro_status(g["status"]))
-        servico = g.get("servico")
-        if servico == "motor":
-            qs = qs.filter(servico_motor=True, servico_chassi=False)
-        elif servico == "chassi":
-            qs = qs.filter(servico_chassi=True, servico_motor=False)
-        elif servico == "ambos":
-            qs = qs.filter(servico_motor=True, servico_chassi=True)
-        if g.get("recebimento") in Situacao.values:
-            qs = qs.filter(recebimento_situacao=g["recebimento"])
-        self.filtro = FiltroRegravacaoForm(g)
-        ordem = "-criado_em"
-        if self.filtro.is_valid():
-            c = self.filtro.cleaned_data
-            if c["parceiro"]:
-                qs = qs.filter(parceiro=c["parceiro"])
-            if c["tecnico"]:
-                qs = qs.filter(tecnico=c["tecnico"])
-            campo = c["campo_data"] or "criado_em"
-            sufixo = "__date" if campo == "criado_em" else ""
-            if c["de"]:
-                qs = qs.filter(**{f"{campo}{sufixo}__gte": c["de"]})
-            if c["ate"]:
-                qs = qs.filter(**{f"{campo}{sufixo}__lte": c["ate"]})
-            ordem = c["ordem"] or ordem
-        return qs.order_by(ordem, "-id")
+        self.filtro, qs, self.termo = filtros.filtrar(self.request.GET)
+        return qs
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
@@ -139,6 +84,9 @@ class RegravacaoLista(PermissionRequiredMixin, ListView):
             formas=FormaPagamento.choices, tecnicos_ativos=Tecnico.objects.filter(ativo=True).order_by("nome"),
             hoje=timezone.localdate(),
         )
+        if u.has_perm("financeiro.ver_financeiro"):
+            from financeiro.relatorios_modulos import total_regravacoes
+            ctx["total_registros"], ctx["total_filtro"] = total_regravacoes(self.object_list)
         return ctx
 
 

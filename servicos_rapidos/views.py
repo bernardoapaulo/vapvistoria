@@ -26,7 +26,7 @@ from django.http import JsonResponse
 from financeiro.forms import RecebimentoForm
 from financeiro.models import FormaPagamento
 
-from . import regras
+from . import filtros, regras
 from .forms import A_RECEBER, PAGO, FiltroForm, ReceberTudoForm, ServicoRapidoForm
 from .modulos import Modulo
 
@@ -55,29 +55,8 @@ class Lista(_ModuloView, PermissionRequiredMixin, ListView):
     paginate_by = settings.ITENS_POR_PAGINA
 
     def get_queryset(self):
-        qs = regras.com_saldo(regras.atendimentos_do_modulo(self.modulo))
-        self.filtro = FiltroForm(self.request.GET)
-        if self.filtro.is_valid():
-            c = self.filtro.cleaned_data
-            if c["q"]:
-                qs = qs.filter(Q(veiculo__placa__icontains=c["q"].replace("-", "").replace(" ", ""))
-                               | Q(cliente__nome__icontains=c["q"]) | Q(veiculo__marca__icontains=c["q"])
-                               | Q(veiculo__modelo__icontains=c["q"]))
-            if c["de"]:
-                qs = qs.filter(data_atendimento__gte=c["de"])
-            if c["ate"]:
-                qs = qs.filter(data_atendimento__lte=c["ate"])
-            if c["cliente"]:
-                qs = qs.filter(cliente=c["cliente"])
-            if c["situacao"] == "concluido":
-                qs = qs.filter(status=Atendimento.Status.CONCLUIDO)
-            elif c["situacao"] == "andamento":
-                qs = qs.exclude(status=Atendimento.Status.CONCLUIDO)
-            if c["pagamento"] == PAGO:
-                qs = qs.filter(saldo__lte=0)
-            elif c["pagamento"] == A_RECEBER:
-                qs = qs.filter(saldo__gt=0)
-        return qs.order_by("-data_atendimento", "-id")
+        self.filtro, qs = filtros.filtrar(self.modulo, self.request.GET)
+        return qs
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
@@ -93,6 +72,9 @@ class Lista(_ModuloView, PermissionRequiredMixin, ListView):
             pode_receber=u.has_perm("financeiro.add_recebimento"),
             formas=FormaPagamento.choices, hoje=timezone.localdate(),
         )
+        if u.has_perm("financeiro.ver_financeiro"):      # o que a tela mostra acima da lista e o relatório em PDF usa
+            from financeiro.relatorios_modulos import total_rapidos
+            ctx["total_registros"], ctx["total_filtro"] = total_rapidos(self.modulo, g)
         return ctx
 
 

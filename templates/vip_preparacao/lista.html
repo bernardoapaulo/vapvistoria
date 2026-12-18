@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static l10n %}
+{% load static l10n financeiro_extras relatorios_pdf_tags %}
 {% block titulo %}Vip/Preparação{% endblock %}
 {% block conteudo %}
   <div class="cabecalho-pagina">
@@ -52,13 +52,18 @@
     </div>
   </form>
 
+  {% if perms.financeiro.ver_financeiro %}
+  <p class="periodo-info">Total do filtro: {{ total_registros }} registro(s) · <strong>{{ total_filtro|moeda }}</strong></p>
+  {% pdf_da_aba "vip" total_filtro %}
+  {% endif %}
   <div class="cartao tabela-wrap">
     {% if object_list %}
     <table class="responsiva">
-      <thead><tr><th>Placa</th><th>Veículo</th><th>Cliente</th><th>Serviços</th><th>Etapa</th><th>Preparação</th><th>VIP</th><th>Devolução</th><th class="numero">Valor</th><th>Status</th><th></th></tr></thead>
+      <thead><tr>{% if perms.financeiro.ver_financeiro %}<th>PDF</th>{% endif %}<th>Placa</th><th>Veículo</th><th>Cliente</th><th>Serviços</th><th>Etapa</th><th>Preparação</th><th>VIP</th><th>Devolução</th><th class="numero">Valor</th><th>Status</th><th></th></tr></thead>
       <tbody>
         {% for r in object_list %}
         <tr{% if r.atrasado %} class="linha--atrasada"{% endif %}>
+          {% if perms.financeiro.ver_financeiro %}<td data-rotulo="PDF"><input type="checkbox" name="sel" value="{{ r.pk }}" form="form-pdf-vip" data-pdf-sel data-valor="{{ r.valor|stringformat:'.2f' }}" aria-label="Selecionar {{ r.placa }} para o relatório"></td>{% endif %}
           <td data-rotulo="Placa"><a class="placa" href="{{ r.get_absolute_url }}">{{ r.placa }}</a></td>
           <td data-rotulo="Veículo">{{ r.veiculo_texto|default:"—" }}</td>
           <td data-rotulo="Cliente"><strong>{{ r.cliente.nome }}</strong></td>
@@ -99,4 +104,4 @@
   {% include "vip_preparacao/dialogo_concluir.html" %}
   {% include "partials/ciclo_dialogos.html" %}
 {% endblock %}
-{% block scripts %}<script src="{% static 'js/vip_comum.js' %}"></script><script src="{% static 'js/ciclo.js' %}"></script>{% endblock %}
+{% block scripts %}<script src="{% static 'js/vip_comum.js' %}"></script><script src="{% static 'js/ciclo.js' %}"></script>{% if perms.financeiro.ver_financeiro %}<script src="{% static 'js/relatorios_pdf.js' %}" defer></script>{% endif %}{% endblock %}

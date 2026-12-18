@@ -210,21 +210,17 @@ class Command(BaseCommand):
         else:
             self.stdout.write("Consultas e vistorias já existem; nada foi alterado (use --refazer-consultas para recriar).")
 
-        com_marca = preencher_marca_modelo()
-        if com_marca:
-            self.stdout.write(f"{com_marca} veículos de consultas e vistorias receberam marca e modelo fictícios.")
+        registros = gerar_registros_vip(usuarios, refazer=options["refazer_vip"])
+        if registros:
+            self.stdout.write(f"{registros} registros de VIP/Preparação fictícios gerados (com fotos de exemplo).")
+        else:
+            self.stdout.write("Registros de VIP/Preparação já existem; nada foi alterado (use --refazer-vip para recriar).")
 
         reparos = gerar_repasses(usuarios)
         if reparos:
             self.stdout.write(f"{reparos} pequenos reparos fictícios gerados (pagos e a receber, repasses feitos e pendentes, um Vip misto).")
         else:
             self.stdout.write("Pequenos reparos de repasse já existem; nada foi alterado.")
-
-        registros = gerar_registros_vip(usuarios, refazer=options["refazer_vip"])
-        if registros:
-            self.stdout.write(f"{registros} registros de VIP/Preparação fictícios gerados (com fotos de exemplo).")
-        else:
-            self.stdout.write("Registros de VIP/Preparação já existem; nada foi alterado (use --refazer-vip para recriar).")
 
         regravacoes = gerar_regravacoes(usuarios, refazer=options["refazer_regravacoes"])
         if regravacoes:
@@ -235,6 +231,10 @@ class Command(BaseCommand):
         ciclo = gerar_ciclo(usuarios)
         if ciclo:
             self.stdout.write(f"{ciclo} registros do ciclo do serviço gerados (concluído pago, concluído a receber em vários meses, pago antes de concluir, reparos de várias placas).")
+
+        com_marca = preencher_marca_modelo()
+        if com_marca:
+            self.stdout.write(f"{com_marca} veículos (de todos os módulos) receberam marca e modelo fictícios.")
 
         compromissos = gerar_compromissos(usuarios)
         if compromissos:

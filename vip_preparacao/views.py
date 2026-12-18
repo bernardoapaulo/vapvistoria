@@ -22,7 +22,8 @@ from cadastros.validators import normalizar_placa
 from financeiro.models import FormaPagamento
 from servicos.models import TipoServico
 
-from . import regras
+from . import filtros, regras
+from .filtros import filtro_da_etapa  # noqa: F401 (o nome continua importável daqui)
 from django.forms import inlineformset_factory
 
 from .forms import (
@@ -40,26 +41,6 @@ def _mensagem_de_erro(e):
     return " ".join(e.messages)
 
 
-def filtro_da_etapa(etapa, hoje):
-    """Mesma regra de RegistroVip.etapa, escrita como consulta (a etapa é calculada, não gravada)."""
-    andamento = Q(status=Status.EM_ANDAMENTO)
-    devolve_ate_hoje = Q(data_devolucao__lte=hoje)
-    vip_ate_hoje = Q(data_vip__lte=hoje)
-    if etapa == Etapa.ATRASADA:
-        return andamento & Q(data_devolucao__lt=hoje)
-    if etapa == Etapa.PRONTO:
-        return andamento & Q(data_devolucao=hoje)
-    if etapa == Etapa.VIP:
-        return andamento & ~devolve_ate_hoje & vip_ate_hoje
-    if etapa == Etapa.PREPARACAO:
-        return andamento & ~devolve_ate_hoje & ~vip_ate_hoje & Q(data_preparacao__lte=hoje)
-    if etapa == Etapa.AGUARDANDO:
-        return andamento & ~devolve_ate_hoje & ~vip_ate_hoje & Q(data_preparacao__gt=hoje)
-    if etapa == Etapa.CONCLUIDO:
-        return Q(status=Status.CONCLUIDO)
-    return Q()
-
-
 class VipPermissao(PermissionRequiredMixin):
     permission_required = f"{APP}.view_registrovip"
 
@@ -68,53 +49,10 @@ class VipLista(VipPermissao, ListView):
     model = RegistroVip
     template_name = "vip_preparacao/lista.html"
     paginate_by = settings.ITENS_POR_PAGINA
-    campos_busca = ["placa", "marca", "modelo", "versao", "cliente__nome", "nota_fiscal"]   # + nomes dos serviços (itens)
 
     def get_queryset(self):
-        g = self.request.GET
-        qs = RegistroVip.objects.select_related("cliente").prefetch_related("itens__servico", "itens__atendimento")
-        self.termo = g.get("q", "").strip()
-        if self.termo:
-            busca = Q()
-            placa = normalizar_placa(self.termo)
-            for campo in self.campos_busca:
-                busca |= Q(**{f"{campo}__icontains": self.termo})
-            if placa:
-                busca |= Q(placa__icontains=placa)   # "abc-1234" acha ABC1234
-            busca |= Q(pk__in=ItemServicoVip.objects.filter(servico__nome__icontains=self.termo).values("registro_id"))
-            qs = qs.filter(busca)
-
-        # Por padrão só "Em andamento"; ?status=todos mostra tudo
-        self.status = g.get("status", Status.EM_ANDAMENTO)
-        if self.status in Status.values:
-            qs = qs.filter(status=self.status)
-        sem_pagar = Exists(ItemServicoVip.objects.filter(registro=OuterRef("pk")).exclude(
-            atendimento__situacao_pagamento="pago"))
-        pagamento = g.get("pagamento", "")
-        if pagamento == "pago":
-            qs = qs.filter(status=Status.CONCLUIDO).filter(~sem_pagar)
-        elif pagamento == "a_receber":
-            qs = qs.exclude(Q(status=Status.CONCLUIDO) & ~sem_pagar)
-        self.etapa = g.get("etapa", "")
-        if self.etapa in Etapa.values:
-            qs = qs.filter(filtro_da_etapa(self.etapa, timezone.localdate()))
-
-        self.filtro = FiltroVipForm(g)
-        if self.filtro.is_valid():
-            c = self.filtro.cleaned_data
-            if c["cliente"]:
-                qs = qs.filter(cliente=c["cliente"])
-            if c["servico"]:
-                qs = qs.filter(Exists(ItemServicoVip.objects.filter(registro=OuterRef("pk"), servico=c["servico"])))
-            campo = c["campo_data"] or "data_preparacao"
-            if c["de"]:
-                qs = qs.filter(**{f"{campo}__gte": c["de"]})
-            if c["ate"]:
-                qs = qs.filter(**{f"{campo}__lte": c["ate"]})
-            ordem = c["ordem"] or "-data_preparacao"
-        else:
-            ordem = "-data_preparacao"
-        return qs.order_by(ordem, "-id")
+        self.filtro, qs, self.termo, self.status, self.etapa = filtros.filtrar(self.request.GET, timezone.localdate())
+        return qs
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
@@ -131,6 +69,9 @@ class VipLista(VipPermissao, ListView):
             pode_editar=self.request.user.has_perm(f"{APP}.change_registrovip"),
             hoje=timezone.localdate(), formas=FormaPagamento.choices,
         )
+        if self.request.user.has_perm("financeiro.ver_financeiro"):
+            from financeiro.relatorios_modulos import total_vip
+            ctx["total_registros"], ctx["total_filtro"] = total_vip(self.object_list)
         return ctx
 
 

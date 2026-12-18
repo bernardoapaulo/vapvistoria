@@ -19,7 +19,7 @@ def pdf_da_aba(context, chave, total=None):
     ctx = _base(context)
     parametros = ctx["request"].GET.copy()
     parametros.pop("page", None)
-    ctx.update(aba=relatorios.ABAS[chave], filtros=parametros.urlencode(), total_filtro=total)
+    ctx.update(aba=relatorios.aba(chave), filtros=parametros.urlencode(), total_filtro=total)
     return ctx
 
 

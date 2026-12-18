@@ -8,7 +8,7 @@
     <label class="campo--check"><input type="checkbox" data-pdf-pagina> Selecionar todas da página</label>
     <label class="campo--check"><input type="checkbox" data-pdf-todas> Selecionar todas do filtro atual</label>
     {% endif %}
-    <button type="button" class="btn btn--secundario btn--pequeno" data-pdf-abrir="dialogo-pdf-{{ aba.chave }}">{% include "partials/icone.html" with nome="download" %}Gerar PDF</button>
+    <button type="button" class="btn btn--secundario btn--pequeno" data-pdf-abrir="dialogo-pdf-{{ aba.chave }}">{% include "partials/icone.html" with nome="download" %}{{ aba.rotulo }}</button>
   </div>
   {% if aba.selecionavel %}
   <p class="campo__ajuda" data-pdf-info aria-live="polite" {% if total_filtro is not None %}data-total-filtro="{{ total_filtro|moeda }}"{% endif %}>Nenhum item selecionado.</p>
@@ -25,8 +25,14 @@
     {% endif %}
     {% if aba.colunas %}
     <fieldset class="opcoes-pdf"><legend>Colunas do detalhamento</legend>
-      {% for c in aba.colunas %}<label class="campo--check"><input type="checkbox" name="col" value="{{ c.chave }}" checked> {{ c.titulo }}</label>{% endfor %}
+      {% for c in aba.colunas %}{% if not c.sensivel %}<label class="campo--check"><input type="checkbox" name="col" value="{{ c.chave }}"{% if c.padrao %} checked{% endif %}> {{ c.titulo }}</label>{% endif %}{% endfor %}
     </fieldset>
+    {% if aba.tem_sensivel %}
+    <fieldset class="opcoes-pdf opcoes-pdf--pessoal"><legend>Dados pessoais (desmarcados por padrão)</legend>
+      {% for c in aba.colunas %}{% if c.sensivel %}<label class="campo--check"><input type="checkbox" name="col" value="{{ c.chave }}"> {{ c.titulo }}</label>{% endif %}{% endfor %}
+      <p class="campo__ajuda">Atenção: o PDF sai do sistema e fica com quem o receber. Marque só se for indispensável; a emissão fica registrada na auditoria (sem gravar o dado).</p>
+    </fieldset>
+    {% endif %}
     {% endif %}
     <div class="campo"><label for="ori-{{ aba.chave }}">Orientação da página</label>
       <select id="ori-{{ aba.chave }}" name="orientacao"><option value="">Automática</option><option value="retrato">Retrato</option><option value="paisagem">Paisagem</option></select></div>

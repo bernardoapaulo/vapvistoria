@@ -27,8 +27,8 @@ class BaseRelatorio(BaseFinanceiroTest):
         self.client.force_login(self.admin)
 
     def pdf(self, aba, filtros="", modo="filtro", **extra):
-        info = relatorios.ABAS[aba]
-        dados = {"filtros": filtros, "modo": modo, "bloco": [b for b, _ in info.blocos], "col": [c.chave for c in info.colunas]}
+        info = relatorios.aba(aba)
+        dados = {"filtros": filtros, "modo": modo, "bloco": [b for b, _ in info.blocos], "col": [c.chave for c in info.colunas if c.padrao]}
         dados.update(extra)
         return self.client.post(reverse("relatorio_pdf_aba", args=[aba]), dados)
 
