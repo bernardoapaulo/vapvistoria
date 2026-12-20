@@ -68,7 +68,7 @@ class PermissoesAtendimentoTest(BaseAtendimentoTest):
     def test_administrador_exclui(self):
         a = self.criar()
         self.client.force_login(self.admin)
-        self.client.post(reverse("atendimento_excluir", args=[a.pk]))
+        self.client.post(reverse("atendimento_excluir", args=[a.pk]), {"motivo": "Teste"})
         self.assertFalse(Atendimento.objects.filter(pk=a.pk).exists())
 
     def test_funcionario_nao_reabre_nem_edita_fechado(self):
@@ -102,4 +102,4 @@ class PermissoesAtendimentoTest(BaseAtendimentoTest):
         self.criar()
         self.client.force_login(self.admin)
         resp = self.client.post(reverse("cliente_excluir", args=[self.cliente.pk]))
-        self.assertContains(resp, "não pode ser excluído")
+        self.assertContains(resp, "Não é possível excluir")

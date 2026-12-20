@@ -22,6 +22,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from atendimentos.models import Atendimento
+from contas.arquivo import Arquivavel, gerenciadores
 from servicos.models import TipoServico
 from vip_preparacao.armazenamento import armazenamento_fotos
 
@@ -78,7 +79,7 @@ class RecebimentoQuerySet(models.QuerySet):
         return self.filter(data__gte=inicio, data__lte=fim)
 
 
-class Recebimento(Auditavel):
+class Recebimento(Arquivavel, Auditavel):
     """Dinheiro recebido por um atendimento. Um atendimento pode ter vários (pagamento em partes)."""
 
     atendimento = models.ForeignKey(
@@ -97,7 +98,7 @@ class Recebimento(Auditavel):
     )
     motivo_estorno = models.CharField("motivo do estorno", max_length=300, blank=True, editable=False)
 
-    objects = RecebimentoQuerySet.as_manager()
+    objects, todos = gerenciadores(RecebimentoQuerySet)
 
     class Meta:
         verbose_name = "recebimento"

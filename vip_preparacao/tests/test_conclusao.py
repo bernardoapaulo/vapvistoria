@@ -210,3 +210,26 @@ class ValorNaConclusaoTest(BaseVipTest):
         r.refresh_from_db()
         self.assertEqual((r.valor, Recebimento.objects.get().valor), (Decimal("120.00"), Decimal("120.00")))
         self.assertIn("total alterado de R$ 150,00", r.historico.get(tipo="conclusao").valor_novo)
+
+
+class ExclusaoDoRegistroConcluidoTest(BaseVipTest):
+    def test_exclui_registro_e_servicos_e_restaura(self):
+        from vip_preparacao.models import RegistroVip
+        r = self.registro()
+        self.concluir(r)
+        url = reverse("vip_excluir", args=[r.pk])
+        self.assertContains(self.client.get(url), "1 pagamento registrado no Financeiro")
+        self.client.post(url, {"motivo": "Registro de teste"})
+        self.assertFalse(RegistroVip.objects.filter(pk=r.pk).exists())
+        self.assertEqual((Atendimento.objects.count(), Recebimento.objects.count()), (0, 0))
+        self.assertEqual(self.client.post(url, {"motivo": "de novo"}).status_code, 302)      # clique duplo: sem 404
+        self.client.post(reverse("restaurar_excluido", args=["vip", r.pk]))
+        self.assertTrue(RegistroVip.objects.filter(pk=r.pk).exists())
+        self.assertEqual((Atendimento.objects.count(), Recebimento.objects.count()), (1, 0))
+
+    def test_o_servico_gerado_manda_excluir_o_registro(self):
+        r = self.registro()
+        self.concluir(r)
+        a = Atendimento.objects.get()
+        resposta = self.client.get(reverse("atendimento_excluir", args=[a.pk]))
+        self.assertRedirects(resposta, reverse("vip_excluir", args=[r.pk]), fetch_redirect_response=False)

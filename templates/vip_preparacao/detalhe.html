@@ -19,7 +19,7 @@
       {% if pode_editar %}
         <a class="btn btn--secundario" href="{% url 'vip_editar' object.pk %}">{% include "partials/icone.html" with nome="pencil" %}{% if object.concluido and not pode_editar_tudo %}Adicionar fotos de saída{% else %}Editar{% endif %}</a>
       {% endif %}
-      {% if pode_excluir and not object.concluido %}<a class="btn btn--perigo" href="{% url 'vip_excluir' object.pk %}">{% include "partials/icone.html" with nome="trash-2" %}Excluir</a>{% endif %}
+      {% if pode_excluir and not object.concluido or pode_excluir and perms.atendimentos.delete_atendimento %}<a class="btn btn--perigo" href="{% url 'vip_excluir' object.pk %}">{% include "partials/icone.html" with nome="trash-2" %}Excluir</a>{% endif %}
       <a class="btn btn--secundario" href="{% url 'vip_lista' %}">Voltar</a>
     </div>
   </div>

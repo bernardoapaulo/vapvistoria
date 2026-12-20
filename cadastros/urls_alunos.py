@@ -9,6 +9,7 @@ rotas_turmas = rotas_crud(
 ) + [
     path("<int:pk>/adicionar-aluno/", views_turmas.TurmaAlunoAdicionar.as_view(), name="turma_aluno_adicionar"),
     path("<int:pk>/mover-aluno/<int:aluno_pk>/", views_turmas.TurmaAlunoMover.as_view(), name="turma_aluno_mover"),
+    path("<int:pk>/situacao/", views_turmas.TurmaSituacaoEmLote.as_view(), name="turma_situacao_lote"),
     path("<int:pk>/lista-de-presenca/", views_turmas.TurmaListaPresenca.as_view(), name="turma_lista_presenca"),
     path("<int:pk>/oficio-de-aprovados/", views_turmas.TurmaOficioAprovados.as_view(), name="turma_oficio_aprovados"),
 ]

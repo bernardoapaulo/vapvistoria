@@ -59,7 +59,8 @@
         <div class="campo"><label for="id_horario_provas">Horário das provas (opcional)</label>
           <input type="text" id="id_horario_provas" name="horario_provas" maxlength="40" placeholder="17:40 às 18:30"></div>
         <button type="submit" class="btn btn--secundario"{% if not aprovados %} disabled aria-describedby="ajuda-aprovados"{% endif %}>Lista de aprovados</button>
-        {% if not aprovados %}<span id="ajuda-aprovados" class="campo__ajuda">Marque ao menos um aluno como Aprovado.</span>{% endif %}
+        {% if not aprovados %}<span id="ajuda-aprovados" class="campo__ajuda">Nenhum aluno está como Aprovado.</span>{% if pode_marcar and total_alunos %}
+          <a class="btn btn--pequeno" href="#marcar-alunos" data-marcar-todos>Marcar alunos como aprovados</a>{% endif %}{% endif %}
       </form>
     </div>
   </div>
@@ -87,12 +88,23 @@
     </form>
     {% if f_situacao or f_comprovante or f_pagamento %}<p class="campo__ajuda">Mostrando {{ total_filtrado }} de {{ total_alunos }} aluno{{ total_alunos|pluralize }}.</p>{% endif %}
     {% if alunos %}
+    {% if pode_marcar %}
+    <form id="marcar-alunos" method="post" action="{% url 'turma_situacao_lote' object.pk %}" class="form-linha barra-lote nao-imprimir" aria-label="Ações em lote">{% csrf_token %}
+      <label class="barra-lote__todos"><input type="checkbox" data-selecionar-todos> Selecionar todos</label>
+      <span class="campo__ajuda" data-contador aria-live="polite"></span>
+      <button type="submit" class="btn btn--pequeno" name="acao" value="aprovado">Marcar como Aprovado</button>
+      <button type="submit" class="btn btn--secundario btn--pequeno" name="acao" value="reprovado">Marcar como Reprovado</button>
+      <button type="submit" class="btn btn--secundario btn--pequeno" name="acao" value="cancelado">Marcar como Cancelado</button>
+      <button type="submit" class="btn btn--secundario btn--pequeno" name="acao" value="inscrito">Marcar como Inscrito</button>
+    </form>
+    {% endif %}
     <div class="tabela-wrap">
     <table class="responsiva">
-      <thead><tr><th>Aluno</th><th>Curso</th><th>Situação</th><th>Empresa</th><th>Celular</th>{% if pode_comprovante %}<th>Valor</th><th>Pagamento</th><th>Comprovante</th>{% endif %}<th>Certificado</th>{% if pode_mover %}<th>Mover para outra turma</th>{% endif %}</tr></thead>
+      <thead><tr>{% if pode_marcar %}<th><span class="so-leitor">Selecionar</span></th>{% endif %}<th>Aluno</th><th>Curso</th><th>Situação</th><th>Empresa</th><th>Celular</th>{% if pode_comprovante %}<th>Valor</th><th>Pagamento</th><th>Comprovante</th>{% endif %}<th>Certificado</th>{% if pode_mover %}<th>Mover para outra turma</th>{% endif %}</tr></thead>
       <tbody>
         {% for a in alunos %}
         <tr>
+          {% if pode_marcar %}<td data-rotulo="Selecionar"><input type="checkbox" name="alunos" value="{{ a.pk }}" form="marcar-alunos" data-selecionar aria-label="Selecionar {{ a.nome }}"></td>{% endif %}
           <td data-rotulo="Aluno"><a href="{{ a.get_absolute_url }}"><strong>{{ a.nome }}</strong></a></td>
           <td data-rotulo="Curso">{% if a.curso %}{{ a.curso.nome }}{% if a.carga_horaria %} ({{ a.carga_horaria }} h){% endif %}{% else %}<span class="etiqueta etiqueta--pendente">Sem curso</span>{% endif %}</td>
           <td data-rotulo="Situação"><span class="etiqueta etiqueta--sit-{{ a.situacao }}">{{ a.get_situacao_display }}</span></td>
@@ -110,12 +122,13 @@
           </td>
           {% endif %}
           <td data-rotulo="Certificado">
+            {% if a.bloqueio_certificado %}<span class="campo__ajuda">Bloqueado: {{ a.bloqueio_certificado }}</span>
+            {% else %}<span class="etiqueta etiqueta--ativo">Liberado</span>{% if a.aviso_certificado %} <span class="campo__ajuda">{{ a.aviso_certificado }}</span>{% endif %}{% endif %}
             {% if pode_emitir and not a.bloqueio_certificado %}<a class="btn btn--pequeno" href="{% url 'aluno_certificado_gerar' a.pk %}">Gerar PDF</a>{% endif %}
             {% if a.certificado %}
               <span class="etiqueta etiqueta--ativo">Anexado</span>
               {% if pode_baixar %}
-                {% if a.bloqueio_certificado %}<button type="button" class="btn btn--secundario btn--pequeno" disabled aria-describedby="bloq-{{ a.pk }}">Baixar certificado</button>
-                  <span id="bloq-{{ a.pk }}" class="campo__ajuda">{{ a.bloqueio_certificado }}</span>
+                {% if a.bloqueio_certificado %}<button type="button" class="btn btn--secundario btn--pequeno" disabled>Baixar certificado</button>
                 {% else %}<a class="btn btn--secundario btn--pequeno" href="{% url 'aluno_certificado_baixar' a.pk %}">Baixar certificado</a>{% endif %}
               {% endif %}
             {% else %}

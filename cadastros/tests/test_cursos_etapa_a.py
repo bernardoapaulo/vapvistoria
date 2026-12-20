@@ -420,14 +420,14 @@ class TravaDoCertificadoTest(BaseCursosTest):
 
     def test_sem_comprovante_botao_desativado_com_explicacao_e_url_direta_bloqueada(self):
         pagina = self.client.get(reverse("aluno_detalhe", args=[self.a.pk]))
-        self.assertContains(pagina, "Anexe o comprovante de pagamento para emitir o certificado.")
+        self.assertContains(pagina, "Falta comprovante de pagamento.")
         self.assertContains(pagina, "disabled")
         self.assertNotContains(pagina, f'href="{self.url}"')
         resposta = self.client.get(self.url)
         self.assertEqual(resposta.status_code, 403)
-        self.assertIn("Anexe o comprovante", resposta.content.decode())
+        self.assertIn("Falta comprovante", resposta.content.decode())
         turma = self.client.get(reverse("turma_detalhe", args=[self.turma.pk]))
-        self.assertContains(turma, "Anexe o comprovante de pagamento para emitir o certificado.")
+        self.assertContains(turma, "Falta comprovante de pagamento.")
         self.assertNotContains(turma, f'href="{self.url}"')
 
     def test_com_comprovante_e_aprovado_libera_e_ao_remover_bloqueia_de_novo(self):
@@ -437,20 +437,23 @@ class TravaDoCertificadoTest(BaseCursosTest):
         self.assertEqual(self.client.get(self.url).status_code, 200)
         self.client.post(reverse("aluno_comprovante_remover", args=[self.a.pk]))
         self.assertEqual(self.client.get(self.url).status_code, 403)
-        self.assertContains(self.client.get(reverse("aluno_detalhe", args=[self.a.pk])), "Anexe o comprovante")
+        self.assertContains(self.client.get(reverse("aluno_detalhe", args=[self.a.pk])), "Falta comprovante")
 
-    def test_exige_tambem_a_situacao_aprovado_e_avisa_o_que_falta(self):
+    def test_com_a_exigencia_ligada_exige_aprovado_e_avisa_o_que_falta(self):
+        cfg = ConfiguracaoEmpresa.obter()
+        cfg.exigir_aprovado_certificado = True
+        cfg.save()
         self.anexar_comprovante()
         Aluno.objects.filter(pk=self.a.pk).update(situacao=S.REPROVADO)
         resposta = self.client.get(self.url)
         self.assertEqual(resposta.status_code, 403)
-        self.assertIn("Aprovado", resposta.content.decode())
+        self.assertIn("Não aprovado", resposta.content.decode())
         self.assertNotIn("comprovante", resposta.content.decode().lower())          # só falta a aprovação
         Aluno.objects.filter(pk=self.a.pk).update(situacao=S.INSCRITO)
         self.client.post(reverse("aluno_comprovante_remover", args=[self.a.pk]))
         texto = self.client.get(self.url).content.decode()
         self.assertIn("comprovante", texto)
-        self.assertIn("Aprovado", texto)                                              # faltam os dois requisitos
+        self.assertIn("Não aprovado", texto)                                              # faltam os dois requisitos
 
     def test_bloqueio_nao_gera_historico_de_download(self):
         from cadastros.models import HistoricoCertificado

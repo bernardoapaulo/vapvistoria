@@ -4,10 +4,18 @@
   <h1>Excluir {{ nome_modelo }}</h1>
   <form method="post" class="cartao">
     {% csrf_token %}
-    <p>Tem certeza de que deseja excluir <strong>{{ object }}</strong>? Esta ação não pode ser desfeita.</p>
-    <div class="acoes">
-      <button type="submit" class="btn btn--perigo">Sim, excluir</button>
-      <a class="btn btn--secundario" href="{{ object.get_absolute_url }}">Cancelar</a>
-    </div>
+    {% if mensagem_bloqueio %}
+      <div class="aviso" role="alert">
+        <p><strong>{{ mensagem_bloqueio }}</strong></p>
+        {% if vinculos %}<ul class="lista-simples">{% for rotulo, url in vinculos %}<li>{% if url %}<a href="{{ url }}">{{ rotulo }}</a>{% else %}{{ rotulo }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+      </div>
+      <div class="acoes"><a class="btn" href="{{ object.get_absolute_url }}">Voltar</a></div>
+    {% else %}
+      <p>Tem certeza de que deseja excluir <strong>{{ object }}</strong>? Esta ação não pode ser desfeita.</p>
+      <div class="acoes">
+        <button type="submit" class="btn btn--perigo">Sim, excluir</button>
+        <a class="btn btn--secundario" href="{{ object.get_absolute_url }}">Cancelar</a>
+      </div>
+    {% endif %}
   </form>
 {% endblock %}

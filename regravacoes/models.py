@@ -20,6 +20,7 @@ from atendimentos.models import Atendimento
 from cadastros import textos
 from cadastros.models import Cliente
 from cadastros.validators import normalizar_placa, validar_placa
+from contas.arquivo import Arquivavel, gerenciadores
 from financeiro.models import Auditavel, FormaPagamento
 from servicos.models import TipoServico
 from vip_preparacao.armazenamento import armazenamento_fotos
@@ -121,6 +122,9 @@ class ConfiguracaoEmpresa(models.Model):
     servico_chassi = models.ForeignKey(
         TipoServico, verbose_name="serviço: regravação de chassi", null=True, blank=True,
         on_delete=models.SET_NULL, related_name="+")
+    exigir_aprovado_certificado = models.BooleanField(
+        "exigir situação Aprovado para emitir certificado", default=False,
+        help_text="Desligado: o certificado depende só do comprovante de pagamento anexado.")
     servico_motor_chassi = models.ForeignKey(
         TipoServico, verbose_name="serviço: regravação de motor e chassi", null=True, blank=True,
         on_delete=models.SET_NULL, related_name="+")
@@ -160,7 +164,7 @@ class ConfiguracaoEmpresa(models.Model):
 
 
 # ---------- Registro ----------
-class RegistroRegravacao(Auditavel):
+class RegistroRegravacao(Arquivavel, Auditavel):
     class Situacao(models.TextChoices):
         PENDENTE = "pendente", "A Receber"
         RECEBIDO = "recebido", "Pago"
@@ -214,6 +218,8 @@ class RegistroRegravacao(Auditavel):
         Atendimento, verbose_name="atendimento gerado", null=True, blank=True, editable=False,
         on_delete=models.PROTECT, related_name="registro_regravacao")
     lancado_em = models.DateTimeField("lançado no Financeiro em", null=True, blank=True, editable=False)
+
+    objects, todos = gerenciadores(models.QuerySet)
 
     class Meta:
         verbose_name = "regravação"

@@ -70,13 +70,13 @@ class FuncionarioTest(BaseVipTest):
         self.client.post(reverse("vip_excluir", args=[r.pk]))
         self.assertEqual(RegistroVip.objects.count(), 0)
 
-    def test_registro_que_ja_gerou_atendimento_nao_pode_ser_excluido_por_ninguem(self):
+    def test_registro_que_ja_gerou_atendimento_so_sai_pelo_administrador_e_com_motivo(self):
         r = self.registro()
         self.concluir(r)
-        for usuario in (self.admin, self.func):
+        for usuario, aviso in ((self.admin, "Informe o motivo da exclusão"), (self.func, "só um administrador")):
             self.client.force_login(usuario)
             resposta = self.client.post(reverse("vip_excluir", args=[r.pk]), follow=True)
-            self.assertContains(resposta, "já foi concluído alguma vez")
+            self.assertContains(resposta, aviso)
             self.assertEqual(RegistroVip.objects.count(), 1)
 
     def test_exclusao_apaga_as_fotos_do_armazenamento(self):

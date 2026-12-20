@@ -77,6 +77,7 @@
       {% if pode_anexar %}<div class="acoes"><a class="btn" href="{% url 'aluno_certificado_anexar' object.pk %}">Anexar certificado</a></div>{% endif %}
     {% endif %}
     {% if bloqueio_certificado %}<p id="ajuda-bloqueio" class="aviso" role="status">{{ bloqueio_certificado }}</p>{% endif %}
+    {% if aviso_certificado %}<p class="aviso" role="status">{{ aviso_certificado }}</p>{% endif %}
     {% if historico_certificado %}
       <h3>Histórico do certificado</h3>
       <ul class="lista-simples">

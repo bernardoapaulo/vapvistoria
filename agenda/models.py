@@ -16,6 +16,14 @@ def limites_do_dia(dia):
     return inicio, inicio + timedelta(days=1)
 
 
+def gerenciadores_de_agenda(queryset_classe):
+    class Ativos(models.Manager.from_queryset(queryset_classe)):
+        def get_queryset(self):
+            return super().get_queryset().filter(atendimento__excluido_em__isnull=True)
+
+    return Ativos(), queryset_classe.as_manager()
+
+
 class AgendamentoQuerySet(models.QuerySet):
     def com_detalhes(self):
         """Traz de uma vez o que as telas mostram (evita uma consulta por linha)."""
@@ -112,7 +120,8 @@ class Agendamento(models.Model):
     criado_em = models.DateTimeField("criado em", auto_now_add=True)
     atualizado_em = models.DateTimeField("atualizado em", auto_now=True)
 
-    objects = AgendamentoQuerySet.as_manager()
+    # Agendamento de um serviço excluído some junto (e volta se o serviço for restaurado).
+    objects, todos = gerenciadores_de_agenda(AgendamentoQuerySet)
 
     class Meta:
         verbose_name = "agendamento"

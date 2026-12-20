@@ -14,6 +14,8 @@ from django.db.models import ProtectedError, Q
 from django.urls import path
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
 
+from . import bloqueios
+
 
 class PermissaoCrudMixin(PermissionRequiredMixin):
     """Deriva a permissão (ex.: cadastros.add_cliente) da ação e do modelo."""
@@ -90,13 +92,10 @@ class ExcluirCrud(PermissaoCrudMixin, DeleteView):
     def form_valid(self, form):
         try:
             resposta = super().form_valid(form)
-        except ProtectedError:
-            messages.error(
-                self.request,
-                "Este cadastro não pode ser excluído porque está vinculado a outros registros "
-                "(por exemplo, um cliente com veículos). Remova os vínculos antes.",
-            )
-            return self.render_to_response(self.get_context_data(form=form))
+        except ProtectedError as erro:
+            mensagem, links = bloqueios.descrever(self.object, erro.protected_objects)
+            messages.error(self.request, mensagem)
+            return self.render_to_response(self.get_context_data(form=form, mensagem_bloqueio=mensagem, vinculos=links))
         messages.success(self.request, "Registro excluído com sucesso.")
         return resposta
 

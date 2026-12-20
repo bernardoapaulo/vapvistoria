@@ -35,6 +35,8 @@
       {% if tem_assinatura %}<div class="campo campo--check">{{ form.remover_assinatura }} <label for="{{ form.remover_assinatura.id_for_label }}">{{ form.remover_assinatura.label }}</label></div>{% endif %}
       {% include "vip_preparacao/campo.html" with campo=form.texto_resolucao ajuda="Aparece no ofício depois de “Conforme”." %}
       {% include "vip_preparacao/campo.html" with campo=form.texto_oficio larga=1 %}
+      <div class="campo campo--check">{{ form.exigir_aprovado_certificado }} <label for="{{ form.exigir_aprovado_certificado.id_for_label }}">{{ form.exigir_aprovado_certificado.label|capfirst }}</label>
+        <div class="campo__ajuda">{{ form.exigir_aprovado_certificado.help_text }}</div></div>
     </div>
     <h2 class="secao-form">Recibo</h2>
     <div class="grade-campos">

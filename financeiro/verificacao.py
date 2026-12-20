@@ -33,7 +33,8 @@ def problemas():
         elif r.recebimento_situacao == Situacao.RECEBIDO and not r.atendimento.recebimentos.validos().exists():
             achados.append(("regravacao_sem_recebimento", "regravacoes", r.pk, "marcada como recebida, sem recebimento"))
     # Vip concluído com serviço sem atendimento
-    for item in (ItemServicoVip.objects.filter(registro__status=RegistroVip.Status.CONCLUIDO, atendimento__isnull=True)):
+    for item in (ItemServicoVip.objects.filter(registro__status=RegistroVip.Status.CONCLUIDO, registro__excluido_em__isnull=True,
+                                             atendimento__isnull=True)):
         achados.append(("vip_item_sem_atendimento", "vip", item.registro_id, "serviço concluído sem atendimento"))
     # Atendimento concluído cujo "pago" não bate com a soma dos recebimentos válidos
     soma = Sum("recebimentos__valor", filter=Q(recebimentos__estornado_em__isnull=True))

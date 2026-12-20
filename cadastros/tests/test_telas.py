@@ -48,7 +48,7 @@ class TelasCadastroTest(TestCase):
 
     def test_excluir_cliente_com_veiculo_e_bloqueado(self):
         resp = self.client.post(reverse("cliente_excluir", args=[self.cliente.pk]))
-        self.assertContains(resp, "não pode ser excluído")
+        self.assertContains(resp, "Não é possível excluir")
         self.assertTrue(Cliente.objects.filter(pk=self.cliente.pk).exists())
 
     def test_excluir_cliente_sem_veiculo(self):

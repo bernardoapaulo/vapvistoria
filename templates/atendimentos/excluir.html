@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load financeiro_extras %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block conteudo %}
+  <h1>{{ titulo }}</h1>
+  <form method="post" class="cartao">
+    {% csrf_token %}
+    <p>Você vai excluir <strong>{{ objeto }}</strong>.</p>
+    {% if resumo.aviso_pagamentos %}
+      <p class="aviso" role="status">Há {{ resumo.aviso_pagamentos }}. {% if pode_estornar %}Ao confirmar, todos são estornados e o total estornado será de <strong>{{ resumo.total|moeda }}</strong>.{% else %}Exclua ou estorne os pagamentos antes.{% endif %}</p>
+    {% endif %}
+    {% if resumo.impedimentos %}
+      <div class="aviso" role="alert">{% for texto in resumo.impedimentos %}<p><strong>{{ texto }}</strong></p>{% endfor %}</div>
+    {% endif %}
+    {% if resumo.itens %}
+      <h2>O que sai das listas e dos totais</h2>
+      <ul class="lista-simples">
+        {% for item in resumo.itens %}
+          <li>Serviço <a href="{{ item.atendimento.get_absolute_url }}">{{ item.atendimento }}</a>
+            <ul>
+              {% for r in item.recebimentos %}<li><a href="{{ r.get_absolute_url }}">Pagamento de {{ r.valor|moeda }} em {{ r.data|date:"d/m/Y" }}</a> ({% if r.estornado %}já estornado{% else %}será estornado{% endif %})</li>{% empty %}<li>Sem pagamentos.</li>{% endfor %}
+              {% for ag in item.agendamentos %}<li>Agendamento de {{ ag.inicio|date:"d/m/Y H:i" }}</li>{% endfor %}
+            </ul>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    {% if resumo.aluno %}
+      <fieldset class="grupo-opcoes">
+        <legend>Aluno: {{ resumo.aluno.nome }}</legend>
+        <label><input type="checkbox" name="remover_comprovante" value="1"> Remover também o comprovante anexado (o arquivo é apagado e o certificado fica bloqueado)</label>
+        <label><input type="checkbox" name="desligar_cobranca" value="1"> Desligar a cobrança deste aluno (sem isso, ele volta para Devedores)</label>
+      </fieldset>
+    {% endif %}
+    <p class="campo__ajuda">O registro fica guardado em <a href="{% url 'excluidos' %}">Excluídos</a> e o Administrador pode restaurá-lo. Os pagamentos estornados não voltam sozinhos.</p>
+    {% if resumo.impedimentos or resumo.pagamentos and not pode_estornar %}
+      <div class="acoes"><a class="btn btn--secundario" href="{{ voltar }}">Voltar</a></div>
+    {% else %}
+      <div class="campo"><label for="id_motivo">Motivo da exclusão (obrigatório)</label>
+        <textarea id="id_motivo" name="motivo" rows="2" maxlength="300" required minlength="3"></textarea></div>
+      <div class="acoes">
+        <button type="submit" class="btn btn--perigo">{% if resumo.pagamentos %}Excluir o serviço e seus pagamentos{% else %}Excluir{% endif %}</button>
+        <a class="btn btn--secundario" href="{{ voltar }}">Cancelar</a>
+      </div>
+    {% endif %}
+  </form>
+{% endblock %}

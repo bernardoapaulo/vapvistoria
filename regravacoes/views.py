@@ -21,6 +21,8 @@ from django.views import View
 from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
 from atendimentos import views_ciclo as ciclo_views
+from atendimentos.views_exclusao import excluir_registro_com_servicos
+from cadastros import bloqueios
 from cadastros.models import Cliente, Veiculo
 from cadastros.validators import normalizar_placa
 from financeiro.models import FormaPagamento
@@ -203,7 +205,7 @@ class RegravacaoDetalhe(PermissionRequiredMixin, DetailView):
                 not r.lancado or u.has_perm(f"{APP}.editar_lancada_regravacao")),
             pode_concluir=u.has_perm(f"{APP}.concluir_regravacao") and not r.cancelada and not r.quitada,
             pode_reabrir=u.has_perm(f"{APP}.reabrir_regravacao") and r.lancado,
-            pode_excluir=u.has_perm(f"{APP}.delete_registroregravacao") and not r.lancado,
+            pode_excluir=u.has_perm(f"{APP}.delete_registroregravacao"),
             pode_cancelar=u.has_perm(f"{APP}.change_registroregravacao") and not r.cancelada and not r.lancado,
             pode_emitir=u.has_perm(f"{APP}.emitir_documento_regravacao"),
             formas=FormaPagamento.choices, tecnicos_ativos=Tecnico.objects.filter(ativo=True).order_by("nome"),
@@ -272,9 +274,6 @@ class RegravacaoExcluir(PermissionRequiredMixin, View):
     permission_required = f"{APP}.delete_registroregravacao"
 
     def _bloqueio(self, r):
-        if r.lancado or r.atendimento_id:
-            return ("Esta regravação já foi lançada no Financeiro e não pode ser excluída. "
-                    "Se foi lançada por engano, reabra.")
         if r.documentos.exists():
             return "Esta regravação tem documentos emitidos (Declaração/Recibo) e não pode ser excluída. Cancele-a."
         return ""
@@ -284,19 +283,26 @@ class RegravacaoExcluir(PermissionRequiredMixin, View):
         if self._bloqueio(r):
             messages.error(request, self._bloqueio(r))
             return redirect(r.get_absolute_url())
+        if r.atendimento_id:
+            return excluir_registro_com_servicos(request, r, "Excluir regravação", "regravacao_lista")
         return render(request, "confirmar_exclusao.html", {"object": r, "nome_modelo": "regravação"})
 
     def post(self, request, pk):
+        if RegistroRegravacao.todos.filter(pk=pk, excluido_em__isnull=False).exists():
+            messages.info(request, "Esta regravação já foi excluída.")
+            return redirect("regravacao_lista")
         r = get_object_or_404(RegistroRegravacao, pk=pk)
         if self._bloqueio(r):
             messages.error(request, self._bloqueio(r))
             return redirect(r.get_absolute_url())
+        if r.atendimento_id:
+            return excluir_registro_com_servicos(request, r, "Excluir regravação", "regravacao_lista")
         arquivos = [(a.arquivo.storage, a.arquivo.name) for a in r.anexos.all()] + [
             (a.miniatura.storage, a.miniatura.name) for a in r.anexos.all() if a.miniatura]
         try:
             r.delete()
-        except ProtectedError:
-            messages.error(request, "Não foi possível excluir: a regravação está vinculada a outros dados.")
+        except ProtectedError as erro:
+            messages.error(request, bloqueios.descrever(r, erro.protected_objects)[0])
             return redirect(r.get_absolute_url())
         for armazenamento, nome in arquivos:
             try:
@@ -385,8 +391,9 @@ class ParceiroLista(PermissionRequiredMixin, ListView):
 
     def get_queryset(self):
         qs = Parceiro.objects.annotate(
-            total_indicacoes=Count("registros", filter=Q(registros__cancelada=False)),
-            total_clientes=Count("registros__cliente", distinct=True, filter=Q(registros__cancelada=False)))
+            total_indicacoes=Count("registros", filter=Q(registros__cancelada=False, registros__excluido_em__isnull=True)),
+            total_clientes=Count("registros__cliente", distinct=True,
+                                 filter=Q(registros__cancelada=False, registros__excluido_em__isnull=True)))
         self.termo = self.request.GET.get("q", "").strip()
         if self.termo:
             qs = qs.filter(Q(nome__icontains=self.termo) | Q(empresa_profissao__icontains=self.termo)

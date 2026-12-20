@@ -3,7 +3,10 @@
 {% block conteudo %}
   <div class="cabecalho-pagina">
     <h1>Atendimentos</h1>
-    {% if perms.atendimentos.add_atendimento %}<a class="btn" href="{% url 'atendimento_novo' %}">Novo atendimento</a>{% endif %}
+    <div class="acoes">
+      {% if perms.atendimentos.delete_atendimento %}<a class="btn btn--secundario" href="{% url 'excluidos' %}">Excluídos</a>{% endif %}
+      {% if perms.atendimentos.add_atendimento %}<a class="btn" href="{% url 'atendimento_novo' %}">Novo atendimento</a>{% endif %}
+    </div>
   </div>
 
   <form method="get" class="cartao filtros">

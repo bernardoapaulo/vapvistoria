@@ -17,8 +17,12 @@ from .models import Aluno, ComprovanteAluno, HistoricoAluno, HistoricoComprovant
 
 ACOES = HistoricoComprovante.Acao
 MENSAGEM_TIPO = "Envie o comprovante em PDF, JPEG ou PNG."
-SEM_COMPROVANTE = "Anexe o comprovante de pagamento para emitir o certificado."
-SEM_APROVACAO = "O aluno precisa estar com a situação Aprovado para emitir o certificado."
+SEM_COMPROVANTE = "Falta comprovante de pagamento."
+SEM_APROVACAO = "Não aprovado (exigência ligada)."
+FORA_DA_TURMA = "Aluno {situacao}: não recebe certificado."
+AVISO_NAO_APROVADO = "Atenção: aluno não está marcado como Aprovado."
+# Quem está nestas situações nunca recebe certificado, com ou sem exigência de aprovação.
+SEM_CERTIFICADO = (Aluno.Situacao.CANCELADO, Aluno.Situacao.INTERESSADO)
 
 
 def limite_bytes():
@@ -91,11 +95,29 @@ def remover(aluno, usuario, estornar=False, motivo=""):
     return True
 
 
-def motivo_bloqueio_certificado(aluno):
-    """Texto do que falta para liberar o certificado ("" = liberado). Exige comprovante anexado E situação Aprovado."""
+def exige_aprovado():
+    """Opção do Administrador (aba Empresa). Desligada por padrão."""
+    from regravacoes.models import ConfiguracaoEmpresa
+    return ConfiguracaoEmpresa.obter().exigir_aprovado_certificado
+
+
+def motivo_bloqueio_certificado(aluno, exigir=None):
+    """Texto do que falta para liberar o certificado ("" = liberado).
+
+    Por padrão depende só do comprovante anexado; a situação Aprovado só é exigida se a opção estiver ligada.
+    `exigir`: passe o resultado de exige_aprovado() ao avaliar vários alunos (evita uma consulta por aluno)."""
+    if exigir is None:
+        exigir = exige_aprovado()
     faltas = []
     if not aluno.tem_comprovante:
         faltas.append(SEM_COMPROVANTE)
-    if aluno.situacao != Aluno.Situacao.APROVADO:
+    if aluno.situacao in SEM_CERTIFICADO:
+        faltas.append(FORA_DA_TURMA.format(situacao=aluno.get_situacao_display().lower()))
+    elif exigir and aluno.situacao != Aluno.Situacao.APROVADO:
         faltas.append(SEM_APROVACAO)
     return " ".join(faltas)
+
+
+def aviso_certificado(aluno, bloqueio=""):
+    """Alerta que não bloqueia: certificado liberado para quem não está marcado como Aprovado."""
+    return "" if bloqueio or aluno.situacao == Aluno.Situacao.APROVADO else AVISO_NAO_APROVADO

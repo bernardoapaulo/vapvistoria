@@ -26,6 +26,8 @@
 .form-linha { display: flex; flex-wrap: wrap; gap: var(--esp-sm); align-items: flex-end; }
 .form-linha .campo { flex: 1; min-width: 220px; margin-bottom: 0; }
 .form-linha select { min-width: 180px; }
+.barra-lote { align-items: center; margin-bottom: var(--esp-sm); }
+.barra-lote__todos { display: flex; gap: var(--esp-xs); align-items: center; }
 .lista-simples { margin: var(--esp-xs) 0 0; padding-left: 1.2rem; color: var(--cor-texto-suave); font-size: var(--texto-sm); }
 .aluno-form-aviso { margin-bottom: var(--esp-md); }
 

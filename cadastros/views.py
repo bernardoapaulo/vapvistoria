@@ -199,6 +199,7 @@ class AlunoDetalhe(HistoricoServicosMixin, DetalheCrud):
         ctx["pode_anexar"] = u.has_perm("cadastros.anexar_certificado")
         ctx["pode_comprovante"] = u.has_perm("cadastros.anexar_comprovante")
         ctx["bloqueio_certificado"] = comprovantes.motivo_bloqueio_certificado(self.object)
+        ctx["aviso_certificado"] = comprovantes.aviso_certificado(self.object, ctx["bloqueio_certificado"])
         ctx.update(
             pagamento_chave=self.object.pagamento_curso, pagamento_texto=self.object.pagamento_curso_texto,
             pagamento_formas=FormaPagamento.choices, hoje=timezone.localdate(),

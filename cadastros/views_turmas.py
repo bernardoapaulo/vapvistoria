@@ -3,7 +3,8 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.http import HttpResponse
-from django.shortcuts import get_object_or_404, redirect
+from django.db import transaction
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.urls import reverse, reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -65,8 +66,10 @@ class TurmaDetalhe(DetalheCrud):
                   if (not situacao or a.situacao == situacao)
                   and (comprovante not in ("anexado", "pendente") or a.tem_comprovante == (comprovante == "anexado"))
                   and (pagamento not in cobranca.TEXTOS or a.pagamento_chave == pagamento)]
+        exigir = comprovantes.exige_aprovado()
         for a in alunos:
-            a.bloqueio_certificado = comprovantes.motivo_bloqueio_certificado(a)
+            a.bloqueio_certificado = comprovantes.motivo_bloqueio_certificado(a, exigir)
+            a.aviso_certificado = comprovantes.aviso_certificado(a, a.bloqueio_certificado)
             a.pagamento_texto = cobranca.TEXTOS[a.pagamento_chave]
         dias = cursos.datas_da_turma(self.object)
         vagas = self.object.vagas
@@ -90,6 +93,7 @@ class TurmaDetalhe(DetalheCrud):
             outras_turmas=Turma.objects.filter(provisoria=False).exclude(pk=self.object.pk).order_by("-data_inicio", "nome"),
             alunos_de_fora=Aluno.objects.exclude(turma=self.object).select_related("turma").order_by("nome"),
             pode_mover=u.has_perm("cadastros.change_aluno"),
+            pode_marcar=all(u.has_perm(p) for p in TurmaSituacaoEmLote.permission_required),
             pode_baixar=u.has_perm("cadastros.baixar_certificado"),
             pode_anexar=u.has_perm("cadastros.anexar_certificado"),
         )
@@ -163,6 +167,40 @@ class TurmaAlunoAdicionar(_AcaoNaTurma):
             aluno.save(update_fields=["turma"])
             messages.success(request, f"{aluno.nome} foi adicionado à turma.")
             aviso_de_vagas(request, turma)
+        return redirect(turma)
+
+
+class TurmaSituacaoEmLote(PermissionRequiredMixin, View):
+    """Marca a situação de vários alunos de uma vez (só o Administrador). Primeiro POST confirma, o segundo grava.
+
+    Grava só a situação: não valida a ficha inteira, que em cadastros antigos está incompleta."""
+    permission_required = ("cadastros.change_aluno", "cadastros.emitir_documento_turma")
+    http_method_names = ["post"]
+    ACOES = (Aluno.Situacao.APROVADO, Aluno.Situacao.REPROVADO, Aluno.Situacao.CANCELADO, Aluno.Situacao.INSCRITO)
+
+    def post(self, request, pk):
+        turma = get_object_or_404(Turma, pk=pk)
+        situacao = request.POST.get("acao", "")
+        ids = [i for i in request.POST.getlist("alunos") if i.isdigit()]
+        if situacao not in self.ACOES or not ids:
+            messages.error(request, "Marque ao menos um aluno e escolha a ação.")
+            return redirect(turma)
+        rotulo = Aluno.Situacao(situacao).label
+        with transaction.atomic():
+            alunos = list(turma.alunos.select_for_update().filter(pk__in=ids).order_by("nome"))
+            mudam = [a for a in alunos if a.situacao != situacao]
+            if not mudam:
+                messages.info(request, f"Os alunos marcados já estão como {rotulo}. Nada foi alterado.")
+                return redirect(turma)
+            if request.POST.get("confirmado") != "1":
+                return render(request, "cadastros/turma_situacao_confirmar.html", {
+                    "turma": turma, "alunos": mudam, "acao": situacao, "rotulo": rotulo,
+                    "ja_estavam": len(alunos) - len(mudam)})
+            for aluno in mudam:
+                aluno.situacao = situacao
+                aluno.save(update_fields=["situacao"])       # o sinal do histórico registra quem, quando, antes e depois
+        total = len(mudam)
+        messages.success(request, f"{total} aluno{'s' if total > 1 else ''} marcado{'s' if total > 1 else ''} como {rotulo}.")
         return redirect(turma)
 
 
@@ -240,7 +278,7 @@ class TurmaOficioAprovados(_DocumentoDaTurma):
         data = pedido[0] if pedido else timezone.localdate()
         alunos = cursos.alunos_aprovados(turma)
         if not alunos:
-            messages.error(request, "Nenhum aluno com a situação Aprovado nesta turma. Marque a situação dos alunos antes de emitir.")
+            messages.error(request, "Nenhum aluno com a situação Aprovado nesta turma. Use \"Marcar alunos como aprovados\" na lista de alunos.")
             return None
         agora = timezone.localtime()
         historico_aluno.registrar_varios(

@@ -86,7 +86,7 @@
           <td class="numero" data-rotulo="Valor">{{ r.valor|moeda }}</td>
           <td data-rotulo="Registrado por">{{ r.criado_por.get_username|default:"—" }}</td>
           <td data-rotulo="Situação">{% if r.estornado %}<span class="etiqueta etiqueta--fin-estornado">Estornado</span>{% else %}<span class="etiqueta etiqueta--fin-valido">Válido</span>{% endif %}</td>
-          <td>{% if pode_ver_financeiro %}<a class="btn btn--secundario btn--pequeno" href="{{ r.get_absolute_url }}">Ver</a>{% endif %}{% if pode_estornar and not r.estornado %} <a class="btn btn--perigo btn--pequeno" href="{% url 'recebimento_estornar' r.pk %}">Estornar</a>{% endif %}</td>
+          <td>{% if pode_ver_financeiro %}<a class="btn btn--secundario btn--pequeno" href="{{ r.get_absolute_url }}">Ver</a>{% endif %}{% if pode_estornar and not r.estornado %} <a class="btn btn--perigo btn--pequeno" href="{% url 'recebimento_estornar' r.pk %}">Estornar</a>{% endif %}{% if pode_estornar %} <a class="btn btn--perigo btn--pequeno" href="{% url 'recebimento_excluir' r.pk %}">Excluir</a>{% endif %}</td>
         </tr>{% endfor %}
       </tbody>
     </table></div>

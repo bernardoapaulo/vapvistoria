@@ -1,5 +1,7 @@
 from django.urls import path
 
+from atendimentos import views_exclusao
+
 from . import views as v
 from . import views_relatorios as vp
 from . import views_repasse as vr
@@ -27,6 +29,7 @@ urlpatterns = [
     path("recebimentos/", v.RecebimentoLista.as_view(), name="recebimento_lista"),
     path("recebimentos/novo/", v.RecebimentoCriar.as_view(), name="recebimento_novo"),
     path("recebimentos/<int:pk>/", v.RecebimentoDetalhe.as_view(), name="recebimento_detalhe"),
+    path("recebimentos/<int:pk>/excluir/", views_exclusao.RecebimentoExcluir.as_view(), name="recebimento_excluir"),
     path("recebimentos/<int:pk>/editar/", v.RecebimentoEditar.as_view(), name="recebimento_editar"),
     path("recebimentos/<int:pk>/estornar/", v.RecebimentoEstornar.as_view(), name="recebimento_estornar"),
 

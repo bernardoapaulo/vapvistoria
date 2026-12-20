@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from cadastros.models import Aluno, Cliente, Veiculo
+from contas.arquivo import Arquivavel, gerenciadores
 from servicos.models import TipoServico
 
 ZERO = Decimal("0.00")
@@ -33,7 +34,7 @@ class AtendimentoQuerySet(models.QuerySet):
         return {"total": total, "pago": pago, "em_aberto": total - pago}
 
 
-class Atendimento(models.Model):
+class Atendimento(Arquivavel):
     """Um serviço solicitado ou prestado. Base do dashboard e do financeiro."""
 
     class Status(models.TextChoices):
@@ -119,7 +120,7 @@ class Atendimento(models.Model):
     criado_em = models.DateTimeField("criado em", auto_now_add=True)
     atualizado_em = models.DateTimeField("atualizado em", auto_now=True)
 
-    objects = AtendimentoQuerySet.as_manager()
+    objects, todos = gerenciadores(AtendimentoQuerySet)
 
     class Meta:
         verbose_name = "atendimento"
@@ -237,6 +238,7 @@ class HistoricoAtendimento(models.Model):
         PAGAMENTO = "pagamento", "Pagamento"
         VALOR = "valor", "Alteração de valor"
         AGENDA = "agenda", "Agenda"
+        EXCLUSAO = "exclusao", "Exclusão"
 
     atendimento = models.ForeignKey(Atendimento, on_delete=models.CASCADE, related_name="historico")
     tipo = models.CharField("tipo", max_length=12, choices=Tipo.choices)

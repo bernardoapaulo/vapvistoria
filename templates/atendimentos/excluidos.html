@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titulo %}Excluídos{% endblock %}
+{% block conteudo %}
+  <div class="cabecalho-pagina">
+    <h1>Excluídos</h1>
+    <a class="btn btn--secundario" href="{% url 'atendimento_lista' %}">Voltar</a>
+  </div>
+  <div class="cartao">
+    <p class="campo__ajuda">Não contam em listas nem em totais. Restaurar traz o registro de volta sem os pagamentos.</p>
+    {% if linhas %}
+    <div class="tabela-wrap"><table class="responsiva">
+      <thead><tr><th>Tipo</th><th>Registro</th><th>Excluído em</th><th>Por</th><th>Motivo</th><th><span class="so-leitor">Ações</span></th></tr></thead>
+      <tbody>{% for chave, rotulo, o in linhas %}
+        <tr>
+          <td data-rotulo="Tipo">{{ rotulo }}</td>
+          <td data-rotulo="Registro">{{ o }}</td>
+          <td data-rotulo="Excluído em">{{ o.excluido_em|date:"d/m/Y H:i" }}</td>
+          <td data-rotulo="Por">{{ o.excluido_por.get_username|default:"—" }}</td>
+          <td data-rotulo="Motivo">{{ o.motivo_exclusao }}</td>
+          <td><form method="post" action="{% url 'restaurar_excluido' chave o.pk %}" data-confirmar="Restaurar este registro?">{% csrf_token %}
+            <button type="submit" class="btn btn--secundario btn--pequeno">Restaurar</button></form></td>
+        </tr>{% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}<p class="vazio">Nada foi excluído.</p>{% endif %}
+  </div>
+{% endblock %}

@@ -231,6 +231,7 @@ class RecebimentoDetalhe(PermissaoFinanceiro, DetalheCrud):
         ctx["auditoria"] = auditoria_de(Entidade.RECEBIMENTO, self.object.pk)
         ctx["pode_estornar"] = self.request.user.has_perm("financeiro.estornar_recebimento") and not self.object.estornado
         ctx["pode_editar"] = self.request.user.has_perm("financeiro.change_recebimento") and not self.object.estornado
+        ctx["pode_excluir"] = self.request.user.has_perm("financeiro.estornar_recebimento")
         return ctx
 
 

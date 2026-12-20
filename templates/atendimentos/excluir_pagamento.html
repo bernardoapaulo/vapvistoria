@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load financeiro_extras %}
+{% block titulo %}Excluir pagamento{% endblock %}
+{% block conteudo %}
+  <h1>Excluir pagamento</h1>
+  <form method="post" class="cartao">
+    {% csrf_token %}
+    <p>Você vai excluir o pagamento de <strong>{{ r.valor|moeda }}</strong> de {{ r.data|date:"d/m/Y" }}, do serviço <a href="{{ voltar }}">{{ r.atendimento }}</a>.</p>
+    <p class="campo__ajuda">{% if r.estornado %}Ele já está estornado: sai das listas.{% else %}O valor é estornado no Financeiro, sai das listas e dos totais, e a situação do pagamento é recalculada.{% endif %}</p>
+    {% if impedimentos %}
+      <div class="aviso" role="alert">{% for texto in impedimentos %}<p><strong>{{ texto }}</strong></p>{% endfor %}</div>
+      <div class="acoes"><a class="btn btn--secundario" href="{{ voltar }}">Voltar</a></div>
+    {% else %}
+      <div class="campo"><label for="id_motivo">Motivo da exclusão (obrigatório)</label>
+        <textarea id="id_motivo" name="motivo" rows="2" maxlength="300" required minlength="3"></textarea></div>
+      <div class="acoes">
+        <button type="submit" class="btn btn--perigo">Excluir pagamento</button>
+        <a class="btn btn--secundario" href="{{ voltar }}">Cancelar</a>
+      </div>
+    {% endif %}
+  </form>
+{% endblock %}

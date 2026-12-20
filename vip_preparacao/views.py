@@ -15,6 +15,8 @@ from django.views import View
 from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
 from atendimentos import views_ciclo as ciclo_views
+from atendimentos.views_exclusao import excluir_registro_com_servicos
+from cadastros import bloqueios
 from cadastros.models import Cliente, Veiculo
 from contas.acesso import pode_acessar
 from contas.historico_base import pagina_do_historico
@@ -247,6 +249,7 @@ class VipDetalhe(VipPermissao, DetailView):
 
 
 class VipExcluir(PermissionRequiredMixin, View):
+    """Registro nunca concluído: exclusão definitiva. Já concluído alguma vez: vai para os Excluídos, com os serviços."""
     permission_required = f"{APP}.delete_registrovip"
     template_name = "confirmar_exclusao.html"
 
@@ -260,22 +263,22 @@ class VipExcluir(PermissionRequiredMixin, View):
         from django.shortcuts import render
         r = self._objeto(pk)
         if r.itens.filter(atendimento__isnull=False).exists():
-            messages.error(request, "Este registro já foi concluído alguma vez e não pode ser excluído. "
-                                    "Se foi concluído por engano, reabra o registro.")
-            return redirect(r.get_absolute_url())
+            return excluir_registro_com_servicos(request, r, "Excluir registro VIP/Preparação", "vip_lista")
         return render(request, self.template_name, self._contexto(r))
 
     def post(self, request, pk):
+        if RegistroVip.todos.filter(pk=pk, excluido_em__isnull=False).exists():
+            messages.info(request, "Este registro já foi excluído.")
+            return redirect("vip_lista")
         r = self._objeto(pk)
         if r.itens.filter(atendimento__isnull=False).exists():
-            messages.error(request, "Este registro já foi concluído alguma vez e não pode ser excluído. Use a reabertura.")
-            return redirect(r.get_absolute_url())
+            return excluir_registro_com_servicos(request, r, "Excluir registro VIP/Preparação", "vip_lista")
         arquivos = [(f.imagem.storage, f.imagem.name) for f in r.fotos.all()] + \
                    [(f.miniatura.storage, f.miniatura.name) for f in r.fotos.all()]
         try:
             r.delete()
-        except ProtectedError:
-            messages.error(request, "Não foi possível excluir: o registro está vinculado a outros dados.")
+        except ProtectedError as erro:
+            messages.error(request, bloqueios.descrever(r, erro.protected_objects)[0])
             return redirect(r.get_absolute_url())
         for armazenamento, nome in arquivos:
             try:

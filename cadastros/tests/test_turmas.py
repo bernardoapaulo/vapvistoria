@@ -153,7 +153,7 @@ class TurmaComAlunosTest(BaseTurmaTest):
         curso = TipoServico.objects.create(nome="Curso", categoria="capacitacao", valor_padrao="900")
         Atendimento.objects.create(tipo_servico=curso, aluno=self.a1, valor_cobrado="900")
         resposta = self.client.post(reverse("aluno_excluir", args=[self.a1.pk]), follow=True)
-        self.assertContains(resposta, "não pode ser excluído")
+        self.assertContains(resposta, "Não é possível excluir")
         self.assertTrue(Aluno.objects.filter(pk=self.a1.pk).exists())
 
     def test_detalhe_lista_alunos_e_contagem(self):

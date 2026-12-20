@@ -65,7 +65,8 @@ class Lista(_ModuloView, PermissionRequiredMixin, ListView):
         parametros.pop("page", None)
         ctx.update(
             f={k: g.get(k, "") for k in ("q", "de", "ate", "cliente", "pagamento", "situacao")},
-            clientes=Cliente.objects.filter(atendimentos__tipo_servico__categoria=self.modulo.categoria)
+            clientes=Cliente.objects.filter(atendimentos__tipo_servico__categoria=self.modulo.categoria,
+                                             atendimentos__excluido_em__isnull=True)
             .only("id", "nome").order_by("nome").distinct(),
             querystring=parametros.urlencode(),
             pode_criar=u.has_perm("atendimentos.add_atendimento"),

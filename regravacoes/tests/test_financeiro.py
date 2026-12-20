@@ -189,9 +189,26 @@ class ReaberturaTest(BaseRegravacaoTest):
         antiga.refresh_from_db()
         self.assertTrue(antiga.lancado)
 
-    def test_lancada_fica_travada_e_nao_pode_ser_excluida(self):
+    def test_lancada_so_sai_pela_tela_de_exclusao_com_motivo(self):
         resposta = self.client.get(reverse("regravacao_editar", args=[self.r.pk]), follow=True)
         self.assertEqual(resposta.status_code, 200)                              # o Administrador (editar_lancada) edita
-        self.assertContains(self.client.post(reverse("regravacao_excluir", args=[self.r.pk]), follow=True), "não pode ser excluída")
+        self.assertContains(self.client.post(reverse("regravacao_excluir", args=[self.r.pk]), follow=True), "Informe o motivo da exclusão")
         self.assertTrue(RegistroRegravacao.objects.filter(pk=self.r.pk).exists())
         self.assertNotContains(self.client.get(self.r.get_absolute_url()), "Cancelar regravação")
+
+
+class ExclusaoDeRegravacaoLancadaTest(BaseRegravacaoTest):
+    def test_exclui_a_regravacao_lancada_com_o_pagamento(self):
+        r = self.registro(servico_motor=False, servico_chassi=True, valor=D("400.00"))
+        self.client.force_login(self.admin)
+        self.client.post(reverse("regravacao_concluir", args=[r.pk]), {
+            "data_concluida": self.dias(-1).isoformat(), "tecnico": self.tecnico.pk, "situacao": "recebido",
+            "forma": "pix", "data_recebimento": self.dias(0).isoformat()})
+        self.assertEqual(Recebimento.objects.count(), 1)
+        url = reverse("regravacao_excluir", args=[r.pk])
+        self.assertContains(self.client.get(url), "R$ 400,00")
+        self.client.post(url, {"motivo": "Regravação de teste"})
+        self.assertFalse(type(r).objects.filter(pk=r.pk).exists())
+        self.assertEqual((Atendimento.objects.count(), Recebimento.objects.count()), (0, 0))
+        self.assertEqual(Recebimento.todos.get().estornado, True)
+        self.assertEqual(self.client.post(url, {"motivo": "de novo"}).status_code, 302)

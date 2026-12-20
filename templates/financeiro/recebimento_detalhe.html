@@ -6,6 +6,7 @@
     <h1>Recebimento #{{ object.pk }} {% if object.estornado %}<span class="etiqueta etiqueta--fin-estornado">Estornado</span>{% endif %}</h1>
     <div class="acoes">
       {% if pode_editar %}<a class="btn" href="{% url 'recebimento_editar' object.pk %}">Editar</a>{% endif %}
+      {% if pode_excluir %}<a class="btn btn--perigo" href="{% url 'recebimento_excluir' object.pk %}">Excluir pagamento</a>{% endif %}
       {% if pode_estornar %}<a class="btn btn--perigo" href="{% url 'recebimento_estornar' object.pk %}">Estornar</a>{% endif %}
       <a class="btn btn--secundario" href="{% url 'recebimento_lista' %}">Voltar</a>
     </div>

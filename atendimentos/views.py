@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
 from django.views import View
 
-from cadastros.crud import CriarCrud, DetalheCrud, EditarCrud, ExcluirCrud, ListaCrud
+from cadastros.crud import CriarCrud, DetalheCrud, EditarCrud, ListaCrud
 from cadastros.models import Aluno, Cliente, Veiculo
 from financeiro.forms import RecebimentoForm
 from django.utils import timezone
@@ -168,11 +168,6 @@ class AtendimentoEditar(_FormularioAtendimentoMixin, EditarCrud):
         if a.fechado and not self.request.user.has_perm("atendimentos.reabrir"):
             raise PermissionDenied("Atendimento concluído ou cancelado só pode ser alterado por um administrador.")
         return a
-
-
-class AtendimentoExcluir(ExcluirCrud):
-    model = Atendimento
-    success_url = reverse_lazy("atendimento_lista")
 
 
 class AtendimentoStatus(PermissionRequiredMixin, View):

@@ -185,7 +185,7 @@ class EmpresaForm(forms.ModelForm):
         model = ConfiguracaoEmpresa
         fields = ["razao_social", "cnpj", "endereco", "telefones", "email", "cidade", "rodape", "nome_centro", "instrutor_nome",
                   "instrutor_cargo", "instrutor_qualificacao", "texto_resolucao",
-                  "texto_oficio", "responsavel_recibo_nome",
+                  "texto_oficio", "exigir_aprovado_certificado", "responsavel_recibo_nome",
                   "responsavel_recibo_funcao", "servico_motor", "servico_chassi", "servico_motor_chassi"]
 
     def __init__(self, *args, **kwargs):

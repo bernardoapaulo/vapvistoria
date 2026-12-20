@@ -86,7 +86,8 @@ class CertificadoGerar(PermissionRequiredMixin, View):
         aluno, cfg, resposta = self._preparar(request, pk)
         if resposta:
             return resposta
-        return render(request, "cadastros/certificado_emitir.html", {"aluno": aluno, "form": self._form(aluno, cfg)})
+        return render(request, "cadastros/certificado_emitir.html", {
+            "aluno": aluno, "form": self._form(aluno, cfg), "aviso_certificado": comprovantes.aviso_certificado(aluno)})
 
     def post(self, request, pk):
         aluno, cfg, resposta = self._preparar(request, pk)
@@ -95,7 +96,8 @@ class CertificadoGerar(PermissionRequiredMixin, View):
         form = self._form(aluno, cfg, request.POST)
         if not form.is_valid():
             messages.error(request, "Não foi possível gerar o certificado. Corrija o que está indicado.")
-            return render(request, "cadastros/certificado_emitir.html", {"aluno": aluno, "form": form})
+            return render(request, "cadastros/certificado_emitir.html", {
+                "aluno": aluno, "form": form, "aviso_certificado": comprovantes.aviso_certificado(aluno)})
         c = form.cleaned_data
         turma = aluno.turma
         with transaction.atomic():

@@ -18,6 +18,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from cadastros.models import Cliente
+from contas.arquivo import Arquivavel, gerenciadores
 from contas.historico_base import HistoricoBase
 from cadastros.validators import normalizar_placa, validar_placa
 from atendimentos.models import Atendimento
@@ -66,7 +67,7 @@ class RegistroVipQuerySet(models.QuerySet):
         return self.filter(status=RegistroVip.Status.CONCLUIDO)
 
 
-class RegistroVip(Auditavel):
+class RegistroVip(Arquivavel, Auditavel):
     class Status(models.TextChoices):
         EM_ANDAMENTO = "em_andamento", "Em andamento"
         CONCLUIDO = "concluido", "Concluído"
@@ -109,7 +110,7 @@ class RegistroVip(Auditavel):
         settings.AUTH_USER_MODEL, verbose_name="concluído por", null=True, blank=True,
         on_delete=models.SET_NULL, related_name="+", editable=False)
 
-    objects = RegistroVipQuerySet.as_manager()
+    objects, todos = gerenciadores(RegistroVipQuerySet)
 
     class Meta:
         verbose_name = "registro VIP/Preparação"
