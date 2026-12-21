@@ -38,6 +38,18 @@
       <div class="campo campo--check">{{ form.exigir_aprovado_certificado }} <label for="{{ form.exigir_aprovado_certificado.id_for_label }}">{{ form.exigir_aprovado_certificado.label|capfirst }}</label>
         <div class="campo__ajuda">{{ form.exigir_aprovado_certificado.help_text }}</div></div>
     </div>
+    <h2 class="secao-form">Tamanho da assinatura</h2>
+    <p class="campo__ajuda">Porcentagem do tamanho padrão (de {{ tamanho_min }}% a {{ tamanho_max }}%; 100% é o padrão). O tamanho vale para o traço da assinatura, já sem as margens vazias da imagem. Clique em Visualizar para ver um PDF de exemplo com dados fictícios, sem salvar.</p>
+    {% if aviso_resolucao %}<p class="campo__erro" role="alert">{{ aviso_resolucao }}</p>{% endif %}
+    <div class="grade-campos">
+      <div>
+        {% include "vip_preparacao/campo.html" with campo=form.tamanho_assinatura_certificado ajuda="Frente e verso do certificado." %}
+        <button type="submit" class="btn btn--secundario" formaction="{% url 'empresa_assinatura_previa' 'certificado' %}" formtarget="_blank" formnovalidate>Visualizar</button>
+      </div>
+      {% include "vip_preparacao/campo.html" with campo=form.tamanho_assinatura_oficio ajuda="Ofício de aprovados. Ainda sem imagem de assinatura: o valor fica guardado." %}
+      {% include "vip_preparacao/campo.html" with campo=form.tamanho_assinatura_lista ajuda="Lista de presença. Ainda sem imagem de assinatura: o valor fica guardado." %}
+      {% include "vip_preparacao/campo.html" with campo=form.tamanho_assinatura_regravacoes ajuda="Declaração e recibo. Ainda sem imagem de assinatura: o valor fica guardado." %}
+    </div>
     <h2 class="secao-form">Recibo</h2>
     <div class="grade-campos">
       {% include "vip_preparacao/campo.html" with campo=form.responsavel_recibo_nome ajuda="Quem assina o recibo (a assinatura em imagem fica para uma próxima etapa)." %}

@@ -7,6 +7,7 @@ from django.db.models import Q
 from django.utils import timezone
 from PIL import Image, ImageOps
 
+from cadastros import assinatura as assinaturas
 from cadastros.models import Cliente
 from servicos.models import TipoServico
 from vip_preparacao.models import Cor
@@ -173,6 +174,10 @@ class TecnicoForm(forms.ModelForm):
         error_messages = {"nome": {"required": "Informe o nome completo do técnico."}}
 
 
+CAMPOS_TAMANHO = ("tamanho_assinatura_certificado", "tamanho_assinatura_oficio", "tamanho_assinatura_lista",
+                  "tamanho_assinatura_regravacoes")
+
+
 class EmpresaForm(forms.ModelForm):
     logo_nova = forms.FileField(label="Logo (PNG ou JPG)", required=False,
                                 widget=forms.FileInput(attrs={"accept": "image/png,image/jpeg"}))
@@ -185,7 +190,8 @@ class EmpresaForm(forms.ModelForm):
         model = ConfiguracaoEmpresa
         fields = ["razao_social", "cnpj", "endereco", "telefones", "email", "cidade", "rodape", "nome_centro", "instrutor_nome",
                   "instrutor_cargo", "instrutor_qualificacao", "texto_resolucao",
-                  "texto_oficio", "exigir_aprovado_certificado", "responsavel_recibo_nome",
+                  "texto_oficio", "exigir_aprovado_certificado", "tamanho_assinatura_certificado", "tamanho_assinatura_oficio",
+                  "tamanho_assinatura_lista", "tamanho_assinatura_regravacoes", "responsavel_recibo_nome",
                   "responsavel_recibo_funcao", "servico_motor", "servico_chassi", "servico_motor_chassi"]
 
     def __init__(self, *args, **kwargs):
@@ -194,17 +200,38 @@ class EmpresaForm(forms.ModelForm):
         for campo in ("servico_motor", "servico_chassi", "servico_motor_chassi"):
             self.fields[campo].queryset = regravacao
         self.fields["cidade"].help_text = "Aparece antes da data, no alto da declaração e do recibo."
+        mensagem = f"Informe um tamanho entre {assinaturas.TAMANHO_MIN}% e {assinaturas.TAMANHO_MAX}%."
+        for campo in CAMPOS_TAMANHO:
+            self.fields[campo].required = False        # em branco mantém o valor atual
+            self.fields[campo].widget.attrs.update(min=assinaturas.TAMANHO_MIN, max=assinaturas.TAMANHO_MAX, step=5)
+            self.fields[campo].error_messages.update(required=mensagem, invalid=mensagem, min_value=mensagem, max_value=mensagem)
+
+    def _tamanho(self, campo):
+        valor = self.cleaned_data.get(campo)
+        return getattr(self.instance, campo) if valor is None else valor
+
+    def clean_tamanho_assinatura_certificado(self):
+        return self._tamanho("tamanho_assinatura_certificado")
+
+    def clean_tamanho_assinatura_oficio(self):
+        return self._tamanho("tamanho_assinatura_oficio")
+
+    def clean_tamanho_assinatura_lista(self):
+        return self._tamanho("tamanho_assinatura_lista")
+
+    def clean_tamanho_assinatura_regravacoes(self):
+        return self._tamanho("tamanho_assinatura_regravacoes")
 
     def clean_assinatura_nova(self):
         arquivo = self.cleaned_data.get("assinatura_nova")
-        return self._imagem_png(arquivo, "A assinatura") if arquivo else None
+        return self._imagem_png(arquivo, "A assinatura", maximo=2000) if arquivo else None
 
     def clean_logo_nova(self):
         arquivo = self.cleaned_data.get("logo_nova")
         return self._imagem_png(arquivo, "A logo") if arquivo else None
 
     @staticmethod
-    def _imagem_png(arquivo, nome):
+    def _imagem_png(arquivo, nome, maximo=900):
         """Confere a imagem de verdade e regrava em PNG (sem metadados)."""
         if arquivo.size > 3 * 1024 * 1024:
             raise ValidationError(f"{nome} é muito grande. O tamanho máximo é 3 MB.")
@@ -213,7 +240,7 @@ class EmpresaForm(forms.ModelForm):
                 if imagem.format not in ("PNG", "JPEG"):
                     raise ValidationError(f"{nome} precisa ser PNG ou JPG.")
                 imagem = ImageOps.exif_transpose(imagem).convert("RGBA")
-                imagem.thumbnail((900, 900))
+                imagem.thumbnail((maximo, maximo))
                 saida = BytesIO()
                 imagem.save(saida, "PNG", optimize=True)
         except ValidationError:
@@ -225,9 +252,10 @@ class EmpresaForm(forms.ModelForm):
     def save(self, commit=True):
         cfg = super().save(commit=False)
         if self.cleaned_data.get("assinatura_nova"):
-            cfg.assinatura_instrutor = self.cleaned_data["assinatura_nova"]
+            cfg.assinatura_instrutor = self.cleaned_data["assinatura_nova"]               # o original fica guardado
+            cfg.assinatura_recortada = assinaturas.recortar(cfg.assinatura_instrutor)       # a cópia recortada vai para os PDFs
         elif self.cleaned_data.get("remover_assinatura"):
-            cfg.assinatura_instrutor = None
+            cfg.assinatura_instrutor = cfg.assinatura_recortada = None
         if self.cleaned_data.get("logo_nova"):
             cfg.logo, cfg.logo_tipo = self.cleaned_data["logo_nova"], "image/png"
         elif self.cleaned_data.get("remover_logo"):

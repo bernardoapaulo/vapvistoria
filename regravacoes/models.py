@@ -16,6 +16,7 @@ from django.db import models
 from django.urls import reverse
 from django.utils import timezone
 
+from cadastros.assinatura import recortar as recortar_assinatura, validar_tamanho as validar_tamanho_assinatura
 from atendimentos.models import Atendimento
 from cadastros import textos
 from cadastros.models import Cliente
@@ -107,6 +108,9 @@ class ConfiguracaoEmpresa(models.Model):
     instrutor_qualificacao = models.CharField(
         "instrutor (qualificação no certificado)", max_length=60, blank=True, help_text="Ex.: PC-APC Esp.")
     assinatura_instrutor = models.BinaryField("assinatura do instrutor", null=True, blank=True, editable=False)
+    assinatura_recortada = models.BinaryField(
+        "assinatura do instrutor (cópia recortada)", null=True, blank=True, editable=False,
+        help_text="Cópia sem as bordas vazias, usada nos PDFs. O original fica guardado em assinatura_instrutor.")
     nome_centro = models.CharField("nome do centro de capacitação", max_length=150, blank=True)
     email = models.EmailField("e-mail", blank=True)
     texto_resolucao = models.CharField(
@@ -125,6 +129,15 @@ class ConfiguracaoEmpresa(models.Model):
     exigir_aprovado_certificado = models.BooleanField(
         "exigir situação Aprovado para emitir certificado", default=False,
         help_text="Desligado: o certificado depende só do comprovante de pagamento anexado.")
+    tamanho_assinatura_certificado = models.PositiveSmallIntegerField(
+        "tamanho da assinatura no certificado (%)", default=100, db_default=100, validators=[validar_tamanho_assinatura])
+    tamanho_assinatura_oficio = models.PositiveSmallIntegerField(
+        "tamanho da assinatura no ofício (%)", default=100, db_default=100, validators=[validar_tamanho_assinatura])
+    tamanho_assinatura_lista = models.PositiveSmallIntegerField(
+        "tamanho da assinatura na lista de presença (%)", default=100, db_default=100, validators=[validar_tamanho_assinatura])
+    tamanho_assinatura_regravacoes = models.PositiveSmallIntegerField(
+        "tamanho da assinatura na declaração e no recibo (%)", default=100, db_default=100,
+        validators=[validar_tamanho_assinatura])
     servico_motor_chassi = models.ForeignKey(
         TipoServico, verbose_name="serviço: regravação de motor e chassi", null=True, blank=True,
         on_delete=models.SET_NULL, related_name="+")
@@ -139,6 +152,14 @@ class ConfiguracaoEmpresa(models.Model):
     @classmethod
     def obter(cls):
         return cls.objects.get_or_create(pk=1)[0]
+
+    def assinatura_para_pdf(self):
+        """Assinatura do instrutor pronta para o PDF: a cópia recortada (ou, se faltar, recortada na hora). None sem imagem."""
+        if self.assinatura_recortada:
+            return bytes(self.assinatura_recortada)
+        if self.assinatura_instrutor:
+            return recortar_assinatura(bytes(self.assinatura_instrutor))
+        return None
 
     def faltando_para_documentos(self):
         faltam = []

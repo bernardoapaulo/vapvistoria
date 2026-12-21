@@ -22,7 +22,7 @@ from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
 from atendimentos import views_ciclo as ciclo_views
 from atendimentos.views_exclusao import excluir_registro_com_servicos
-from cadastros import bloqueios
+from cadastros import assinatura as assinaturas, bloqueios, certificado_pdf
 from cadastros.models import Cliente, Veiculo
 from cadastros.validators import normalizar_placa
 from financeiro.models import FormaPagamento
@@ -552,7 +552,10 @@ class Empresa(PermissionRequiredMixin, View):
 
     def _tela(self, request, form, status=200):
         cfg = ConfiguracaoEmpresa.obter()
-        return render(request, self.template_name, {"form": form, "cfg": cfg, "tem_logo": bool(cfg.logo), "tem_assinatura": bool(cfg.assinatura_instrutor)}, status=status)
+        recortada = cfg.assinatura_para_pdf()
+        return render(request, self.template_name, {
+            "form": form, "cfg": cfg, "tem_logo": bool(cfg.logo), "tem_assinatura": bool(cfg.assinatura_instrutor), "tamanho_min": assinaturas.TAMANHO_MIN, "tamanho_max": assinaturas.TAMANHO_MAX,
+            "aviso_resolucao": assinaturas.aviso_de_resolucao(recortada)}, status=status)
 
     def get(self, request):
         return self._tela(request, EmpresaForm(instance=ConfiguracaoEmpresa.obter()))
@@ -587,6 +590,29 @@ class Empresa(PermissionRequiredMixin, View):
                 setattr(cfg, campo, servico)
         cfg.save()
         messages.success(request, f"{criados} tipo(s) de serviço criado(s) e associado(s). Ajuste o valor padrão em Serviços, se quiser.")
+
+
+class EmpresaAssinaturaPrevia(PermissionRequiredMixin, View):
+    """PDF de exemplo (dados fictícios) com o tamanho da assinatura digitado na tela, sem salvar nada."""
+    permission_required = f"{APP}.change_configuracaoempresa"
+    http_method_names = ["post"]
+
+    def post(self, request, tipo):
+        if tipo != "certificado":            # os outros documentos ainda não desenham imagem de assinatura
+            raise Http404()
+        try:
+            escala = int(request.POST.get("tamanho_assinatura_certificado", ""))
+            assinaturas.validar_tamanho(escala)
+        except (ValueError, ValidationError):
+            messages.error(request, f"Informe um tamanho entre {assinaturas.TAMANHO_MIN}% e {assinaturas.TAMANHO_MAX}% para visualizar.")
+            return redirect("empresa")
+        cfg = ConfiguracaoEmpresa.obter()
+        pdf = certificado_pdf.gerar_exemplo(cfg.assinatura_para_pdf(), escala)
+        resposta = HttpResponse(pdf, content_type="application/pdf")
+        resposta["Content-Disposition"] = 'inline; filename="exemplo-certificado.pdf"'
+        resposta["Cache-Control"] = "no-store"
+        resposta["X-Content-Type-Options"] = "nosniff"
+        return resposta
 
 
 # ---------- Pagar / desfazer pagamento (a regra comum está em atendimentos/ciclo.py) ----------

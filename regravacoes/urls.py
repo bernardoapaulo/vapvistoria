@@ -7,6 +7,7 @@ urlpatterns = [
     path("nova/", v.RegravacaoCriar.as_view(), name="regravacao_novo"),
     path("veiculo/", v.RegravacaoVeiculoPorPlaca.as_view(), name="regravacao_veiculo"),
     path("empresa/", v.Empresa.as_view(), name="empresa"),
+    path("empresa/assinatura/<str:tipo>/previa/", v.EmpresaAssinaturaPrevia.as_view(), name="empresa_assinatura_previa"),
     path("<int:pk>/", v.RegravacaoDetalhe.as_view(), name="regravacao_detalhe"),
     path("<int:pk>/editar/", v.RegravacaoEditar.as_view(), name="regravacao_editar"),
     path("<int:pk>/excluir/", v.RegravacaoExcluir.as_view(), name="regravacao_excluir"),

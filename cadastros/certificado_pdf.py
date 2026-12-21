@@ -18,6 +18,8 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas as pdfcanvas
 
+from . import assinatura as assinaturas
+
 FONTE_NOME = "GreatVibes"                     # cursiva de licença livre (OFL), embutida no PDF
 ARQUIVO_FONTE = Path(__file__).with_name("fontes") / "GreatVibes-Regular.ttf"
 LEGENDA_LOGO = "curso de identificação veicular"
@@ -121,10 +123,15 @@ def _linha_de_assinatura(c, centro_x, y, nome, *legendas):
         c.drawCentredString(centro_x, y - (9.3 + 4.2 * i) * mm, texto)
 
 
-def _assinatura_digitalizada(c, dados, centro_x, y, altura=17 * mm, largura=70 * mm, folga=2 * mm):
-    """Assinatura digitalizada do instrutor, apoiada em `y` (um pouco abaixo dele na frente, para tocar a linha)."""
-    if dados.get("assinatura"):
-        _imagem_centrada(c, ImageReader(BytesIO(dados["assinatura"])), centro_x, y - folga, altura, largura)
+def _assinatura_digitalizada(c, dados, centro_x, y, base, altura_livre):
+    """Assinatura do instrutor (já recortada), centralizada em `centro_x`, com a base do traço tocando levemente `y`.
+    O tamanho segue o traço visível: `base` (frente ou verso) × o percentual configurado, limitado à altura livre."""
+    if not dados.get("assinatura"):
+        return
+    imagem = ImageReader(BytesIO(dados["assinatura"]))
+    largura_px, altura_px = imagem.getSize()
+    w, h = assinaturas.dimensionar(largura_px, altura_px, base, dados.get("escala_assinatura", 100), altura_livre)
+    c.drawImage(imagem, centro_x - w / 2, y - 0.4 * mm, w, h, mask="auto")
 
 
 def _frente(c, dados):
@@ -177,11 +184,12 @@ def _frente(c, dados):
     for texto in (f"no período de {dados['periodo']}", f"com carga horária de {dados['carga']}h."):
         c.drawCentredString(MEIO, y, texto)
         y -= 6 * mm
-    c.drawCentredString(MEIO, y - 1 * mm, f"{dados['cidade']}, {dados['data']}")
+    y_data = y - 1 * mm
+    c.drawCentredString(MEIO, y_data, f"{dados['cidade']}, {dados['data']}")
 
     # Rodapé: só o instrutor, centralizado (o aluno não assina o certificado). Sem assinatura digitalizada, fica a linha em branco.
-    base = 34 * mm
-    _assinatura_digitalizada(c, dados, MEIO, base)
+    base = 29 * mm
+    _assinatura_digitalizada(c, dados, MEIO, base, assinaturas.FRENTE, y_data - 4 * mm - base)
     _linha_de_assinatura(c, MEIO, base, dados["instrutor"], dados["cargo"], dados["qualificacao"])
 
     # selo decorativo
@@ -211,13 +219,14 @@ def _verso(c, dados):
     topo, base, x, largura = ALTURA - 33 * mm, 18 * mm, 20 * mm, LARGURA - 40 * mm
     itens = [linha.strip() for linha in dados["conteudo"].splitlines() if linha.strip()]
     quadro_largura = 68 * mm
+    quadro_altura = 40 * mm if dados.get("assinatura") else 30 * mm        # com assinatura, o quadro ganha altura
     # escolhe a maior letra em que tudo cabe (em uma coluna larga e, se preciso, em duas)
     for tamanho, colunas in ((12, 1), (11, 1), (10.5, 1), (10, 1), (11, 2), (10, 2), (9, 2), (8, 2), (7, 2)):
         espaco = tamanho * 1.25
         largura_coluna = largura if colunas == 2 else largura - quadro_largura - 6 * mm
         largura_coluna = (largura_coluna - 6 * mm * (colunas - 1)) / colunas
         linhas = [parte for item in itens for parte in _linhas_que_cabem(item, "Times-Roman", tamanho, largura_coluna)]
-        base_util = base if colunas == 1 else base + 34 * mm
+        base_util = base if colunas == 1 else base + quadro_altura + 4 * mm
         por_coluna = int((topo - base_util) // espaco)
         if len(linhas) <= por_coluna * colunas:
             break
@@ -228,12 +237,13 @@ def _verso(c, dados):
 
     qx, qy = LARGURA - 20 * mm - quadro_largura, 18 * mm
     c.setDash(2, 2)
-    c.rect(qx, qy, quadro_largura, 30 * mm)
+    c.rect(qx, qy, quadro_largura, quadro_altura)
     c.setDash()
     centro = qx + quadro_largura / 2
     c.setFont("Times-Roman", 11)
-    c.drawCentredString(centro, qy + 24 * mm, f"CARGA HORÁRIA: {dados['carga']} Horas.")
-    _assinatura_digitalizada(c, dados, centro, qy + 11 * mm, 11 * mm, 56 * mm, 0)       # cabe entre a carga horária e o nome
+    c.drawCentredString(centro, qy + quadro_altura - 6 * mm, f"CARGA HORÁRIA: {dados['carga']} Horas.")
+    topo_livre = quadro_altura - 6 * mm - 3 * mm - 12 * mm      # entre a carga horária e o nome
+    _assinatura_digitalizada(c, dados, centro, qy + 12 * mm, assinaturas.VERSO, topo_livre)
     c.setFont("Helvetica-Bold", 10)
     c.drawCentredString(centro, qy + 8 * mm, dados["instrutor"].upper())
     c.setFont("Times-Roman", 10)
@@ -254,3 +264,16 @@ def gerar(dados):
         c.showPage()
     c.save()
     return saida.getvalue()
+
+
+def gerar_exemplo(assinatura, escala, nome="Maria Aparecida de Souza Lima"):
+    """PDF de exemplo com dados FICTÍCIOS (frente e verso), para o administrador conferir o tamanho da assinatura."""
+    return gerar({
+        "centro": "Centro de Capacitação (exemplo)", "cnpj": "00.000.000/0001-00", "nome": nome, "cpf": "000.000.000-00",
+        "rg": "0000000", "curso": "Curso de Identificação Veicular (exemplo)", "carga": 40,
+        "periodo": "01/01/2026 a 05/01/2026", "cidade": "Cidade Exemplo", "data": "5 de janeiro de 2026",
+        "instrutor": "Instrutor Exemplo da Silva", "cargo": "Instrutor", "qualificacao": "PC-APC Esp.",
+        "assinatura": assinatura or assinaturas.recortar(assinaturas.assinatura_ficticia()), "escala_assinatura": escala,
+        "numero": "EXEMPLO", "logo": None,
+        "conteudo": "\n".join(f"Tópico {i} do conteúdo programático (exemplo)" for i in range(1, 15)),
+    })
